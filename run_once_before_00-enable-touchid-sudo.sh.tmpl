@@ -1,0 +1,28 @@
+{{- $profile := dig "profile" "interactive" . -}}
+{{- if and (eq .chezmoi.os "darwin") (eq $profile "interactive") -}}
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+SUDO_LOCAL="/etc/pam.d/sudo_local"
+
+if [ -f "$SUDO_LOCAL" ] && grep -Eq '^[[:space:]]*auth[[:space:]]+sufficient[[:space:]]+pam_tid\.so' "$SUDO_LOCAL"; then
+  exit 0
+fi
+
+# Only configure on macOS versions supporting /etc/pam.d/sudo_local.
+if [ ! -f /etc/pam.d/sudo_local.template ] && [ ! -f "$SUDO_LOCAL" ]; then
+  exit 0
+fi
+
+printf '[chezmoi] Enabling Touch ID for sudo (%s)...\n' "$SUDO_LOCAL"
+if [ -f "$SUDO_LOCAL" ]; then
+  printf 'auth       sufficient     pam_tid.so\n' | sudo tee -a "$SUDO_LOCAL" >/dev/null
+else
+  sudo tee "$SUDO_LOCAL" >/dev/null <<'EOF'
+# sudo_local: local config file which survives system update and is included for sudo
+auth       sufficient     pam_tid.so
+EOF
+  sudo chmod 0444 "$SUDO_LOCAL"
+fi
+{{- end }}

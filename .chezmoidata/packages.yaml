@@ -1,0 +1,89 @@
+---
+# Packages managed by chezmoi (Homebrew + mise).
+#
+# Profiles (set via `chezmoi init`, stored in ~/.config/chezmoi/chezmoi.toml):
+#   interactive - desktop / laptop (e.g. MacBook)
+#   headless    - headless server / node (e.g. Mac mini / Mac Studio)
+#
+# Homebrew sections:
+#   common      - installed on every machine
+#   interactive - added only when profile == "interactive"
+#   headless    - added only when profile == "headless"
+#
+# Each Homebrew entry can be:
+#   - a plain string:
+#       - "ghostty"
+#   - or a map with Homebrew Bundle options (trusted, restart_service, options):
+#       - name: "siderolabs/tap"
+#         trusted: true
+#       - name: "tailscale"
+#         restart_service: changed
+#
+# mise tools (identical across all profiles):
+#   Key = mise tool name, value = version string or list of versions.
+#
+# After editing this file, run `chezmoi apply`.
+
+packages:
+  homebrew:
+    common:
+      taps: []
+      # - "omlahore/tap"
+      # - name: "siderolabs/tap"
+      #   trusted: true
+      brews:
+        # Bootstrap & shell essentials
+        - "chezmoi"
+        - "fish"
+        - "fisher"
+        - "gh"
+        - "mise"
+        # Core CLI used by fish config & plugins (fzf.fish, zoxide, EDITOR=hx)
+        - "bat"
+        - "fd"
+        - "fzf"
+        - "helix"
+        - "mole"
+        - "zoxide"
+        # - "btop"
+        # - "eza"
+        # - "fastfetch"
+        # - "pi-coding-agent"
+      casks:
+        - "1password"
+        - "1password-cli"
+        # - "claude-code@latest"
+        # - "orbstack"
+
+    interactive:
+      taps: []
+      # - "steipete/tap"
+      brews: []
+      casks: []
+      # - "font-atkinson-hyperlegible-next"
+      # - "font-meslo-lg-nerd-font"
+      # - "ghostty"
+      # - "raycast"
+      # - "spotify"
+      # - "tailscale-app"
+      # - name: "steipete/tap/codexbar"
+      #   trusted: true
+
+    headless:
+      taps: []
+      brews: []
+      # - name: "tailscale"
+      #   restart_service: changed
+      casks: []
+
+  mise:
+    tools: {}
+    # bun: "latest"
+    # go: "latest"
+    # helm: "latest"
+    # k9s: "latest"
+    # kubectl: "latest"
+    # node: "lts"
+    # opentofu: "latest"
+    # task: "latest"
+    # uv: "latest"

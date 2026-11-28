@@ -1,0 +1,9 @@
+# Managed by chezmoi
+# OpenSSH silently ignores missing Include files.
+Include ~/.orbstack/ssh/config
+{{- if eq .chezmoi.os "darwin" }}
+
+# Use 1Password SSH Agent when its socket exists, without overriding a forwarded SSH agent.
+Match host * exec "/bin/sh -c 'test -S \"$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock\" && { test -z \"$SSH_CONNECTION\" || test -z \"$SSH_AUTH_SOCK\"; }'"
+	IdentityAgent "~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
+{{- end }}

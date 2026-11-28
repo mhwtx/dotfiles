@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+{{- $profile := dig "profile" "interactive" . }}
+# profile: {{ $profile }}
+
+set -euo pipefail
+
+for candidate in /opt/homebrew/bin/brew /usr/local/bin/brew /home/linuxbrew/.linuxbrew/bin/brew; do
+  if [ -x "$candidate" ]; then
+    eval "$("$candidate" shellenv)"
+    break
+  fi
+done
+export PATH="$HOME/.local/bin:$PATH"
+
+if ! command -v gh >/dev/null 2>&1; then
+  printf '[chezmoi] gh CLI not installed; skipping GitHub auth setup.\n'
+  exit 0
+fi
+
+if gh auth status --hostname github.com >/dev/null 2>&1; then
+  gh auth setup-git --hostname github.com >/dev/null 2>&1 || true
+  exit 0
+fi
+
+if [ -n "${GH_TOKEN:-}" ] || [ -n "${GITHUB_TOKEN:-}" ]; then
+  gh auth setup-git --hostname github.com >/dev/null 2>&1 || true
+  exit 0
+fi
+
+if [ ! -t 0 ] || [ ! -t 1 ]; then
+  printf '[chezmoi] Non-interactive session and gh is not authenticated; skipping gh auth login.\n'
+  printf '[chezmoi] Tip: export GH_TOKEN or run "gh auth login" later to avoid GitHub API rate limits.\n'
+  exit 0
+fi
+
+printf '[chezmoi] Authenticating GitHub CLI (helps mise avoid GitHub API rate limits)...\n'
+{{- if eq $profile "headless" }}
+if GH_BROWSER=true gh auth login --hostname github.com --git-protocol https --web; then
+  gh auth setup-git --hostname github.com || true
+else
+  printf '[chezmoi] Warning: gh auth login did not complete; continuing bootstrap.\n' >&2
+fi
+{{- else }}
+if gh auth login --hostname github.com --git-protocol ssh --skip-ssh-key --web; then
+  gh auth setup-git --hostname github.com || true
+else
+  printf '[chezmoi] Warning: gh auth login did not complete; continuing bootstrap.\n' >&2
+fi
+{{- end }}

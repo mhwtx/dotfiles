@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+for candidate in /opt/homebrew/bin/brew /usr/local/bin/brew /home/linuxbrew/.linuxbrew/bin/brew; do
+  if [ -x "$candidate" ]; then
+    eval "$("$candidate" shellenv)"
+    break
+  fi
+done
+
+FISH_BIN=""
+if command -v brew >/dev/null 2>&1 && [ -x "$(brew --prefix)/bin/fish" ]; then
+  FISH_BIN="$(brew --prefix)/bin/fish"
+elif command -v fish >/dev/null 2>&1; then
+  FISH_BIN="$(command -v fish)"
+fi
+
+if [ -z "$FISH_BIN" ]; then
+  printf '[chezmoi] fish not found; skipping login shell setup.\n' >&2
+  exit 1
+fi
+
+if ! grep -qxF "$FISH_BIN" /etc/shells; then
+  printf '[chezmoi] Adding %s to /etc/shells...\n' "$FISH_BIN"
+  printf '%s\n' "$FISH_BIN" | sudo tee -a /etc/shells >/dev/null
+fi
+
+{{- if eq .chezmoi.os "darwin" }}
+CURRENT_SHELL="$(dscl . -read "/Users/$USER" UserShell | awk '{print $2}')"
+{{- else }}
+CURRENT_SHELL="$(getent passwd "$USER" | cut -d: -f7)"
+{{- end }}
+
+if [ "$CURRENT_SHELL" != "$FISH_BIN" ]; then
+  printf '[chezmoi] Setting login shell to %s (was %s)...\n' "$FISH_BIN" "$CURRENT_SHELL"
+{{- if eq .chezmoi.os "darwin" }}
+  sudo chsh -s "$FISH_BIN" "$USER"
+{{- else }}
+  chsh -s "$FISH_BIN"
+{{- end }}
+fi

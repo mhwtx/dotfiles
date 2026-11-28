@@ -1,0 +1,91 @@
+{{- $profile := dig "profile" "interactive" . -}}
+{{- if not (has $profile (list "interactive" "headless")) -}}
+{{-   fail (printf "invalid chezmoi profile %q (expected \"interactive\" or \"headless\")" $profile) -}}
+{{- end -}}
+{{- $common := dig "packages" "homebrew" "common" dict . -}}
+{{- $scoped := dig "packages" "homebrew" $profile dict . -}}
+{{- $sections := list $common $scoped -}}
+# Managed by chezmoi (.chezmoidata/packages.yaml) — profile: {{ $profile }}
+# Do not edit directly; edit .chezmoidata/packages.yaml and run `chezmoi apply`.
+{{- $seenTaps := dict -}}
+{{- range $section := $sections -}}
+{{-   if kindIs "map" $section -}}
+{{-     range $item := (index $section "taps") -}}
+{{-       $name := "" -}}
+{{-       $opts := list -}}
+{{-       if kindIs "string" $item -}}
+{{-         $name = $item -}}
+{{-       else if kindIs "map" $item -}}
+{{-         $name = index $item "name" -}}
+{{-         if hasKey $item "trusted" -}}
+{{-           $opts = append $opts (printf "trusted: %t" (index $item "trusted")) -}}
+{{-         end -}}
+{{-         if hasKey $item "options" -}}
+{{-           $opts = append $opts (index $item "options") -}}
+{{-         end -}}
+{{-       end -}}
+{{-       if and $name (not (hasKey $seenTaps $name)) -}}
+{{-         $_ := set $seenTaps $name true }}
+tap {{ $name | quote }}{{ range $opts }}, {{ . }}{{ end }}
+{{-       end -}}
+{{-     end -}}
+{{-   end -}}
+{{- end -}}
+{{- $seenBrews := dict -}}
+{{- range $section := $sections -}}
+{{-   if kindIs "map" $section -}}
+{{-     range $item := (index $section "brews") -}}
+{{-       $name := "" -}}
+{{-       $opts := list -}}
+{{-       if kindIs "string" $item -}}
+{{-         $name = $item -}}
+{{-       else if kindIs "map" $item -}}
+{{-         $name = index $item "name" -}}
+{{-         if hasKey $item "trusted" -}}
+{{-           $opts = append $opts (printf "trusted: %t" (index $item "trusted")) -}}
+{{-         end -}}
+{{-         if hasKey $item "restart_service" -}}
+{{-           $rs := index $item "restart_service" -}}
+{{-           if kindIs "bool" $rs -}}
+{{-             $opts = append $opts (printf "restart_service: %t" $rs) -}}
+{{-           else -}}
+{{-             $opts = append $opts (printf "restart_service: :%s" (trimPrefix ":" (toString $rs))) -}}
+{{-           end -}}
+{{-         end -}}
+{{-         if hasKey $item "options" -}}
+{{-           $opts = append $opts (index $item "options") -}}
+{{-         end -}}
+{{-       end -}}
+{{-       if and $name (not (hasKey $seenBrews $name)) -}}
+{{-         $_ := set $seenBrews $name true }}
+brew {{ $name | quote }}{{ range $opts }}, {{ . }}{{ end }}
+{{-       end -}}
+{{-     end -}}
+{{-   end -}}
+{{- end -}}
+{{- if eq .chezmoi.os "darwin" -}}
+{{-   $seenCasks := dict -}}
+{{-   range $section := $sections -}}
+{{-     if kindIs "map" $section -}}
+{{-       range $item := (index $section "casks") -}}
+{{-         $name := "" -}}
+{{-         $opts := list -}}
+{{-         if kindIs "string" $item -}}
+{{-           $name = $item -}}
+{{-         else if kindIs "map" $item -}}
+{{-           $name = index $item "name" -}}
+{{-           if hasKey $item "trusted" -}}
+{{-             $opts = append $opts (printf "trusted: %t" (index $item "trusted")) -}}
+{{-           end -}}
+{{-           if hasKey $item "options" -}}
+{{-             $opts = append $opts (index $item "options") -}}
+{{-           end -}}
+{{-         end -}}
+{{-         if and $name (not (hasKey $seenCasks $name)) -}}
+{{-           $_ := set $seenCasks $name true }}
+cask {{ $name | quote }}{{ range $opts }}, {{ . }}{{ end }}
+{{-         end -}}
+{{-       end -}}
+{{-     end -}}
+{{-   end -}}
+{{- end }}

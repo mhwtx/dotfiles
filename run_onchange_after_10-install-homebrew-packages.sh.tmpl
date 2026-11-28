@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+{{- $profile := dig "profile" "interactive" . }}
+# profile: {{ $profile }}
+# Brewfile sha256: {{ includeTemplate "Brewfile" . | sha256sum }}
+
+set -euo pipefail
+
+mkdir -p "$HOME/.local/bin"
+
+BREW_BIN=""
+if command -v brew >/dev/null 2>&1; then
+  BREW_BIN="$(command -v brew)"
+else
+  for candidate in /opt/homebrew/bin/brew /usr/local/bin/brew /home/linuxbrew/.linuxbrew/bin/brew; do
+    if [ -x "$candidate" ]; then
+      BREW_BIN="$candidate"
+      break
+    fi
+  done
+fi
+
+if [ -z "$BREW_BIN" ]; then
+  printf '[chezmoi] Homebrew not found. Install it first:\n' >&2
+  # shellcheck disable=SC2016
+  printf '  /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"\n' >&2
+  exit 1
+fi
+
+eval "$("$BREW_BIN" shellenv)"
+
+BREWFILE="$HOME/.homebrew/Brewfile"
+if [ ! -f "$BREWFILE" ]; then
+  printf '[chezmoi] Brewfile not found at %s\n' "$BREWFILE" >&2
+  exit 1
+fi
+
+printf '[chezmoi] Syncing Homebrew packages (profile: %s)...\n' {{ $profile | quote }}
+brew bundle install --file="$BREWFILE" --no-upgrade
+
+# Hand off from bootstrap ~/.local/bin/chezmoi to Homebrew's chezmoi so only one binary exists.
+BREW_CHEZMOI="$(brew --prefix)/bin/chezmoi"
+LOCAL_CHEZMOI="$HOME/.local/bin/chezmoi"
+if [ -x "$BREW_CHEZMOI" ] && [ -f "$LOCAL_CHEZMOI" ] && [ "$LOCAL_CHEZMOI" != "$BREW_CHEZMOI" ]; then
+  rm -f "$LOCAL_CHEZMOI"
+  printf '[chezmoi] Removed bootstrap binary %s (now using %s)\n' "$LOCAL_CHEZMOI" "$BREW_CHEZMOI"
+fi
+
+cleanup_flags=(--taps --brews)
+{{- if eq .chezmoi.os "darwin" }}
+cleanup_flags+=(--casks)
+{{- end }}
+
+# Check for installed taps, formulae, or casks not declared in Brewfile.
+# Redirect stdin from /dev/null so Homebrew never prompts or uninstalls anything.
+cleanup_output=""
+if ! cleanup_output="$(brew bundle cleanup --file="$BREWFILE" "${cleanup_flags[@]}" </dev/null 2>&1)"; then
+  # shellcheck disable=SC2016
+  filtered_output="$(printf '%s\n' "$cleanup_output" | sed '/^Run `brew bundle cleanup --force`/d')"
+  if [ -n "$filtered_output" ]; then
+    printf '\n[chezmoi] Homebrew drift detected (installed outside %s):\n' "$BREWFILE"
+    printf '%s\n' "$filtered_output"
+    printf 'Add wanted entries to .chezmoidata/packages.yaml, or prune manually with:\n'
+    printf '  brew bundle cleanup --file=%s %s --force\n' "$BREWFILE" "${cleanup_flags[*]}"
+  fi
+fi

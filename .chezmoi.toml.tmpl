@@ -1,0 +1,5 @@
+{{- $profileChoices := list "interactive" "headless" -}}
+{{- $profile := promptChoiceOnce . "profile" "Machine profile" $profileChoices "interactive" -}}
+
+[data]
+    profile = {{ $profile | quote }}

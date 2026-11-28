@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# mise config sha256: {{ includeTemplate "mise-config.toml" . | sha256sum }}
+
+set -euo pipefail
+
+for candidate in /opt/homebrew/bin/brew /usr/local/bin/brew /home/linuxbrew/.linuxbrew/bin/brew; do
+  if [ -x "$candidate" ]; then
+    eval "$("$candidate" shellenv)"
+    break
+  fi
+done
+export PATH="$HOME/.local/bin:$PATH"
+
+if ! command -v mise >/dev/null 2>&1; then
+  printf '[chezmoi] mise not found; skipping mise tool installation.\n' >&2
+  exit 1
+fi
+
+# Pass an authenticated GitHub token when available to raise API limits (60 -> 5000 req/hr).
+if [ -z "${GITHUB_TOKEN:-}" ] && command -v gh >/dev/null 2>&1; then
+  if gh_token="$(gh auth token --hostname github.com 2>/dev/null)" && [ -n "$gh_token" ]; then
+    export GITHUB_TOKEN="$gh_token"
+  fi
+fi
+
+printf '[chezmoi] Syncing global mise tools...\n'
+mise install --yes

@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+{{- $profile := dig "profile" "interactive" . }}
+
+set -euo pipefail
+
+for candidate in /opt/homebrew/bin/brew /usr/local/bin/brew /home/linuxbrew/.linuxbrew/bin/brew; do
+  if [ -x "$candidate" ]; then
+    eval "$("$candidate" shellenv)"
+    break
+  fi
+done
+export PATH="$HOME/.local/bin:$PATH"
+
+printf '\n============================================================\n'
+printf 'Bootstrap complete (profile: %s)\n' {{ $profile | quote }}
+printf '============================================================\n'
+printf 'Manual sign-in checklist:\n'
+
+# 1Password / op CLI
+if command -v op >/dev/null 2>&1; then
+  if op whoami >/dev/null 2>&1; then
+    printf '  [x] 1Password CLI (op)\n'
+  else
+{{- if eq $profile "headless" }}
+    printf '  [ ] 1Password CLI: sign in with "op account add" or set OP_SERVICE_ACCOUNT_TOKEN\n'
+{{- else }}
+    printf '  [ ] 1Password: open app -> Settings -> Developer -> enable CLI & SSH Agent\n'
+{{- end }}
+  fi
+fi
+
+# SSH keys
+if ssh-add -l >/dev/null 2>&1; then
+  printf '  [x] SSH agent has keys loaded\n'
+else
+{{- if eq $profile "headless" }}
+  printf '  [ ] SSH keys: configure SSH agent forwarding or add keys if needed\n'
+{{- else }}
+  printf '  [ ] SSH keys: enable 1Password SSH Agent (or add keys) for git over SSH\n'
+{{- end }}
+fi
+
+# GitHub CLI
+if command -v gh >/dev/null 2>&1; then
+  if gh auth status --hostname github.com >/dev/null 2>&1; then
+    printf '  [x] GitHub CLI (gh)\n'
+  else
+{{- if eq $profile "headless" }}
+    printf '  [ ] GitHub CLI: run "GH_BROWSER=true gh auth login --hostname github.com --git-protocol https --web && gh auth setup-git"\n'
+{{- else }}
+    printf '  [ ] GitHub CLI: run "gh auth login --hostname github.com --git-protocol ssh --skip-ssh-key --web && gh auth setup-git"\n'
+{{- end }}
+  fi
+fi
+
+# pi coding agent
+if command -v pi >/dev/null 2>&1; then
+  printf '  [ ] pi coding agent: run "pi" and "/login" to authenticate providers\n'
+fi
+
+printf '\nNext:\n'
+if command -v brew >/dev/null 2>&1 && [ -x "$(brew --prefix)/bin/fish" ]; then
+  printf '  Start your login fish shell: exec %s -l\n' "$(brew --prefix)/bin/fish"
+fi
+printf '============================================================\n'
