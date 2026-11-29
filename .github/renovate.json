@@ -13,6 +13,28 @@
   },
   "packageRules": [
     {
+      "description": "No public GitHub releases to look up; bump these manually with `mise latest <tool>`",
+      "matchManagers": [
+        "mise"
+      ],
+      "matchDepNames": [
+        "1password-cli",
+        "grok"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Same as above, matched by lookup name",
+      "matchManagers": [
+        "mise"
+      ],
+      "matchPackageNames": [
+        "1password/cli",
+        "x.ai/cli/grok"
+      ],
+      "enabled": false
+    },
+    {
       "description": "Group cluster and infra tool minor/patch updates weekly with automerge",
       "matchManagers": [
         "mise"
