@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+DESIRED="$(cat <<'__CHEZMOI_PI_SETTINGS__'
+{{ include ".chezmoitemplates/pi-settings.json" }}
+__CHEZMOI_PI_SETTINGS__
+)"
+
+if ! command -v python3 >/dev/null 2>&1; then
+  printf '%s' "$DESIRED"
+  exit 0
+fi
+
+python3 -c '
+import json, sys
+
+desired = json.loads(sys.argv[1])
+raw_in = sys.stdin.read()
+current = None
+if raw_in.strip():
+    try:
+        parsed = json.loads(raw_in)
+        if isinstance(parsed, dict):
+            current = parsed
+    except ValueError:
+        current = None
+
+# Preserve Pi runtime-mutated changelog keys while syncing all declared settings
+# (including defaultProvider, defaultModel, defaultThinkingLevel, and packages).
+if current is not None:
+    for runtime_key in ("lastChangelogVersion", "extensionChangelogVersions"):
+        if runtime_key in current and runtime_key not in desired:
+            desired[runtime_key] = current[runtime_key]
+    if current == desired:
+        sys.stdout.write(raw_in)
+        sys.exit(0)
+
+sys.stdout.write(json.dumps(desired, indent=2))
+' "$DESIRED"
