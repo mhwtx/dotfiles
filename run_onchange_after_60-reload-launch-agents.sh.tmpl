@@ -1,0 +1,27 @@
+{{- $profile := dig "profile" "interactive" . -}}
+{{- if and (eq .chezmoi.os "darwin") (eq $profile "headless") -}}
+#!/usr/bin/env bash
+# plist sha256: {{ include "private_Library/LaunchAgents/io.willingham.dotfiles-update.plist.tmpl" | sha256sum }}
+
+set -euo pipefail
+
+PLIST="$HOME/Library/LaunchAgents/io.willingham.dotfiles-update.plist"
+if [ ! -f "$PLIST" ]; then
+  exit 0
+fi
+
+UID_NUM="$(id -u)"
+DOMAIN=""
+if launchctl print "gui/$UID_NUM" >/dev/null 2>&1; then
+  DOMAIN="gui/$UID_NUM"
+elif launchctl print "user/$UID_NUM" >/dev/null 2>&1; then
+  DOMAIN="user/$UID_NUM"
+else
+  printf '[chezmoi] No active launchctl domain found; agent will load on next login.\n'
+  exit 0
+fi
+
+printf '[chezmoi] Reloading LaunchAgent %s in %s...\n' "io.willingham.dotfiles-update" "$DOMAIN"
+launchctl bootout "$DOMAIN" "$PLIST" 2>/dev/null || true
+launchctl bootstrap "$DOMAIN" "$PLIST"
+{{- end }}

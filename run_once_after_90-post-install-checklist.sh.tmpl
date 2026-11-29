@@ -57,6 +57,27 @@ if command -v gh >/dev/null 2>&1; then
   fi
 fi
 
+# Tailscale (Willingham Cloud: willingham.io)
+TS_BIN=""
+if command -v tailscale >/dev/null 2>&1; then
+  TS_BIN="$(command -v tailscale)"
+elif [ -x /Applications/Tailscale.app/Contents/MacOS/Tailscale ]; then
+  TS_BIN="/Applications/Tailscale.app/Contents/MacOS/Tailscale"
+fi
+if [ -n "$TS_BIN" ]; then
+  ts_json="$("$TS_BIN" status --json 2>/dev/null || true)"
+  ts_state=""
+  ts_tailnet=""
+  if [ -n "$ts_json" ] && command -v jq >/dev/null 2>&1; then
+    IFS=$'\t' read -r ts_state ts_tailnet <<<"$(printf '%s\n' "$ts_json" | jq -r '[.BackendState // "", .CurrentTailnet.Name // ""] | @tsv')"
+  fi
+  if [ "$ts_tailnet" = "willingham.io" ] && { [ "$ts_state" = "Running" ] || [ "$ts_state" = "Stopped" ]; }; then
+    printf '  [x] Tailscale (%s, %s)\n' "$ts_tailnet" "$ts_state"
+  else
+    printf '  [ ] Tailscale: run "tailscale up --qr" to join willingham.io\n'
+  fi
+fi
+
 # pi coding agent
 if command -v pi >/dev/null 2>&1; then
   printf '  [ ] pi coding agent: run "pi" and "/login" to authenticate providers\n'

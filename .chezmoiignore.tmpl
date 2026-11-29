@@ -1,0 +1,9 @@
+.github
+README.md
+{{- $profile := dig "profile" "interactive" . }}
+{{- if not (and (eq .chezmoi.os "darwin") (eq $profile "headless")) }}
+Library/LaunchAgents/io.willingham.dotfiles-update.plist
+{{- end }}
+{{- if ne .chezmoi.os "darwin" }}
+Library
+{{- end }}

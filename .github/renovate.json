@@ -3,9 +3,69 @@
   "extends": [
     "config:recommended"
   ],
+  "timezone": "America/Chicago",
+  "minimumReleaseAge": "2 days",
+  "prConcurrentLimit": 5,
   "mise": {
     "managerFilePatterns": [
       "/(^|/)dot_config/mise/config\\.toml$/"
     ]
-  }
+  },
+  "packageRules": [
+    {
+      "description": "Group cluster and infra tool minor/patch updates weekly with automerge",
+      "matchManagers": [
+        "mise"
+      ],
+      "matchPackageNames": [
+        "cilium-cli",
+        "ctlptl",
+        "helm",
+        "k9s",
+        "kind",
+        "kubectl",
+        "kubectx",
+        "kubelogin",
+        "kubens",
+        "omnictl",
+        "openbao",
+        "opentofu",
+        "talosctl"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "groupName": "mise infra tools",
+      "schedule": [
+        "before 6am on monday"
+      ],
+      "minimumReleaseAge": "2 days",
+      "automerge": true
+    },
+    {
+      "description": "Group everyday mise CLI and runtime minor/patch updates with automerge",
+      "matchManagers": [
+        "mise"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "groupName": "mise tools (minor & patch)",
+      "minimumReleaseAge": "2 days",
+      "automerge": true
+    },
+    {
+      "description": "Keep major mise updates as individual manual PRs",
+      "matchManagers": [
+        "mise"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "minimumReleaseAge": "2 days",
+      "automerge": false
+    }
+  ]
 }

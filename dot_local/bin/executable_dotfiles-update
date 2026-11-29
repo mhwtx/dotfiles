@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# Sync dotfiles (chezmoi), mise tools, and Homebrew packages.
+# Usage: dotfiles-update [--no-brew]
+
+set -euo pipefail
+
+RUN_BREW=1
+for arg in "$@"; do
+  case "$arg" in
+    --no-brew) RUN_BREW=0 ;;
+    -h|--help)
+      printf 'Usage: dotfiles-update [--no-brew]\n'
+      exit 0
+      ;;
+    *)
+      printf 'Unknown option: %s\n' "$arg" >&2
+      exit 1
+      ;;
+  esac
+done
+
+for candidate in /opt/homebrew/bin/brew /usr/local/bin/brew /home/linuxbrew/.linuxbrew/bin/brew; do
+  if [ -x "$candidate" ]; then
+    eval "$("$candidate" shellenv)"
+    break
+  fi
+done
+export PATH="$HOME/.local/bin:$PATH"
+if command -v mise >/dev/null 2>&1; then
+  eval "$(mise activate bash --shims)"
+fi
+
+LOCK_DIR="/tmp/dotfiles-update-${USER:-$(id -un)}.lock"
+if ! mkdir "$LOCK_DIR" 2>/dev/null; then
+  printf '[dotfiles-update] Another update is already running (%s); exiting.\n' "$LOCK_DIR"
+  exit 0
+fi
+trap 'rmdir "$LOCK_DIR" 2>/dev/null || true' EXIT
+
+log() {
+  printf '[dotfiles-update %s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*"
+}
+
+log "Starting update..."
+
+if command -v chezmoi >/dev/null 2>&1; then
+  log "Running chezmoi update..."
+  chezmoi update --keep-going
+fi
+
+if command -v mise >/dev/null 2>&1; then
+  log "Pruning superseded mise tool versions..."
+  mise prune --yes
+fi
+
+if [ "$RUN_BREW" -eq 1 ] && command -v brew >/dev/null 2>&1; then
+  log "Updating Homebrew formulae and casks..."
+  brew update
+  brew upgrade
+fi
+
+log "Done."
