@@ -30,24 +30,20 @@ sh -c "$(curl -fsLS https://get.chezmoi.io/lb)" -- init --apply mhwtx \
    - `~/.hushlogin`, `~/.zprofile` (Homebrew + `~/.local/bin` on `PATH`)
    - `~/.ssh/config` (uses 1Password SSH agent when its socket exists, without overriding forwarded SSH agents) and `~/.ssh/authorized_keys` (fetched via `gitHubKeys "mhwtx"`)
    - `~/.homebrew/Brewfile` (profile-aware)
-   - `~/.config/mise/config.toml` (identical across profiles)
+   - `~/.config/mise/config.toml` (plain TOML, identical across profiles, Renovate-friendly)
    - `~/.config/fish/config.fish` (identical across profiles, failure-safe) and `~/.config/fish/fish_plugins`
 3. **Install & configure (`run_*_after_`)**
-   - `10-install-homebrew-packages`: runs `brew bundle install --no-upgrade`, removes bootstrap `~/.local/bin/chezmoi` once Homebrew's `chezmoi` is installed, and warns on unlisted Homebrew drift without deleting anything.
+   - `10-install-homebrew-packages`: runs `brew bundle install --no-upgrade` and warns on unlisted Homebrew drift without deleting anything.
    - `15-setup-github-auth`: runs `gh auth login` (with `--skip-ssh-key` on `interactive`, HTTPS device flow on `headless`) + `gh auth setup-git` before `mise` so GitHub API calls get authenticated rate limits.
-   - `20-install-mise-tools`: runs `mise install --yes` using `gh auth token` when available.
+   - `20-install-mise-tools`: runs `mise install --yes` using `gh auth token` when available, and removes bootstrap `~/.local/bin/chezmoi` once `mise`-managed `chezmoi` is installed.
    - `30-setup-fish-shell`: adds Homebrew's `fish` to `/etc/shells` and sets it as the login shell.
    - `40-install-fish-plugins`: syncs `~/.config/fish/fish_plugins` via `fisher update`.
    - `90-post-install-checklist`: prints a live `[x]` / `[ ]` checklist of remaining manual logins (1Password, SSH agent, `gh`, `pi`).
 
 ## Managing packages
 
-Edit `.chezmoidata/packages.yaml` and run `chezmoi apply`:
-
-- `packages.homebrew.common` — taps, formulae, and casks installed on every machine
-- `packages.homebrew.interactive` — added when `profile == "interactive"`
-- `packages.homebrew.headless` — added when `profile == "headless"`
-- `packages.mise.tools` — global runtimes and dev CLIs installed identically on every machine
+- **Homebrew (profile-aware):** edit `.chezmoidata/packages.yaml` (`common`, `interactive`, `headless`) and run `chezmoi apply`.
+- **Global dev tools (`mise`):** edit `dot_config/mise/config.toml` directly (kept as plain TOML so Renovate can update it) and run `chezmoi apply`.
 
 To inspect or prune unlisted Homebrew packages manually:
 

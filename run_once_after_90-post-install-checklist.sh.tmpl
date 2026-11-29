@@ -10,6 +10,9 @@ for candidate in /opt/homebrew/bin/brew /usr/local/bin/brew /home/linuxbrew/.lin
   fi
 done
 export PATH="$HOME/.local/bin:$PATH"
+if command -v mise >/dev/null 2>&1; then
+  eval "$(mise activate bash --shims)"
+fi
 
 printf '\n============================================================\n'
 printf 'Bootstrap complete (profile: %s)\n' {{ $profile | quote }}

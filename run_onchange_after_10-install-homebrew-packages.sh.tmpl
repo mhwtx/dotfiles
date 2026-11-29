@@ -37,14 +37,6 @@ fi
 printf '[chezmoi] Syncing Homebrew packages (profile: %s)...\n' {{ $profile | quote }}
 brew bundle install --file="$BREWFILE" --no-upgrade
 
-# Hand off from bootstrap ~/.local/bin/chezmoi to Homebrew's chezmoi so only one binary exists.
-BREW_CHEZMOI="$(brew --prefix)/bin/chezmoi"
-LOCAL_CHEZMOI="$HOME/.local/bin/chezmoi"
-if [ -x "$BREW_CHEZMOI" ] && [ -f "$LOCAL_CHEZMOI" ] && [ "$LOCAL_CHEZMOI" != "$BREW_CHEZMOI" ]; then
-  rm -f "$LOCAL_CHEZMOI"
-  printf '[chezmoi] Removed bootstrap binary %s (now using %s)\n' "$LOCAL_CHEZMOI" "$BREW_CHEZMOI"
-fi
-
 cleanup_flags=(--taps --brews)
 {{- if eq .chezmoi.os "darwin" }}
 cleanup_flags+=(--casks)

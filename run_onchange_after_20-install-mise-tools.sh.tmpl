@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# mise config sha256: {{ includeTemplate "mise-config.toml" . | sha256sum }}
+# mise config sha256: {{ include "dot_config/mise/config.toml" | sha256sum }}
 
 set -euo pipefail
 
@@ -25,3 +25,11 @@ fi
 
 printf '[chezmoi] Syncing global mise tools...\n'
 mise install --yes
+
+# Hand off from bootstrap ~/.local/bin/chezmoi to mise-managed chezmoi so only one binary exists.
+MISE_CHEZMOI="$(mise which chezmoi 2>/dev/null || true)"
+LOCAL_CHEZMOI="$HOME/.local/bin/chezmoi"
+if [ -n "$MISE_CHEZMOI" ] && [ -x "$MISE_CHEZMOI" ] && [ -f "$LOCAL_CHEZMOI" ] && [ "$LOCAL_CHEZMOI" != "$MISE_CHEZMOI" ]; then
+  rm -f "$LOCAL_CHEZMOI"
+  printf '[chezmoi] Removed bootstrap binary %s (now using %s)\n' "$LOCAL_CHEZMOI" "$MISE_CHEZMOI"
+fi
