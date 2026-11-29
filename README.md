@@ -1,6 +1,6 @@
 # dotfiles
 
-My macOS dotfiles, managed with [chezmoi](https://www.chezmoi.io/). Built to take a brand-new MacBook or headless Mac mini from out of the box to ready in one command.
+My **macOS-only** dotfiles, managed with [chezmoi](https://www.chezmoi.io/). Built to take a brand-new MacBook or headless Mac mini / Mac Studio from out of the box to ready in one command. Not intended or tested for Linux or Windows.
 
 ## Setting up a new Mac
 
