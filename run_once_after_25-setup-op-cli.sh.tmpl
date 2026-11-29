@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+{{- $profile := dig "profile" "interactive" . }}
+# profile: {{ $profile }}
+
+set -euo pipefail
+
+for candidate in /opt/homebrew/bin/brew /usr/local/bin/brew /home/linuxbrew/.linuxbrew/bin/brew; do
+  if [ -x "$candidate" ]; then
+    eval "$("$candidate" shellenv)"
+    break
+  fi
+done
+export PATH="$HOME/.local/bin:$PATH"
+if command -v mise >/dev/null 2>&1; then
+  eval "$(mise activate bash --shims)"
+fi
+
+if ! command -v op >/dev/null 2>&1; then
+  printf '[chezmoi] 1Password CLI (op) not installed; skipping setup.\n'
+  exit 0
+fi
+
+op_is_configured() {
+  if [ -n "${OP_SERVICE_ACCOUNT_TOKEN:-}" ]; then
+    return 0
+  fi
+  local accounts
+  accounts="$(op account list --format=json 2>/dev/null || true)"
+  [ -n "$accounts" ] && [ "$accounts" != "[]" ] && [ "$accounts" != "null" ]
+}
+
+if op_is_configured; then
+  exit 0
+fi
+
+if [ ! -t 0 ] || [ ! -t 1 ]; then
+  printf '[chezmoi] Non-interactive session and 1Password CLI is not configured; skipping.\n'
+  printf '[chezmoi] Tip: enable 1Password app CLI integration, run "op account add", or set OP_SERVICE_ACCOUNT_TOKEN.\n'
+  exit 0
+fi
+
+printf '\n[chezmoi] 1Password CLI (op) is not configured yet.\n'
+{{- if eq $profile "headless" }}
+printf '  [m] Add account manually via CLI ("op account add")\n'
+printf '  [s] Skip for now — or set OP_SERVICE_ACCOUNT_TOKEN later (default)\n'
+read -r -p 'Choose [m/S]: ' choice
+case "${choice:-s}" in
+  m|M)
+    op account add --email michael@willingham.io || printf '[chezmoi] Warning: op account add did not complete; continuing.\n' >&2
+    ;;
+  *)
+    printf '[chezmoi] Skipping 1Password CLI setup for now.\n'
+    ;;
+esac
+{{- else }}
+printf '  [a] Open 1Password app (QR sign-in from iPhone -> Settings -> Developer -> enable CLI & SSH Agent)\n'
+printf '  [m] Add account manually via CLI ("op account add")\n'
+printf '  [s] Skip for now (default)\n'
+read -r -p 'Choose [a/m/S]: ' choice
+case "${choice:-s}" in
+  a|A)
+    if [ -d /Applications/1Password.app ]; then
+      open -a 1Password
+    fi
+    read -r -p 'Press Enter once 1Password CLI integration is enabled (or to continue)... ' _
+    if op_is_configured; then
+      printf '[chezmoi] 1Password CLI is connected.\n'
+    else
+      printf '[chezmoi] 1Password CLI not detected yet; you can finish setup anytime.\n'
+    fi
+    ;;
+  m|M)
+    op account add --email michael@willingham.io || printf '[chezmoi] Warning: op account add did not complete; continuing.\n' >&2
+    ;;
+  *)
+    printf '[chezmoi] Skipping 1Password CLI setup for now.\n'
+    ;;
+esac
+{{- end }}

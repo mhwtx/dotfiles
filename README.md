@@ -28,14 +28,17 @@ sh -c "$(curl -fsLS https://get.chezmoi.io/lb)" -- init --apply mhwtx \
    - `20-install-homebrew`: installs Homebrew non-interactively if missing.
 2. **Dotfiles**
    - `~/.hushlogin`, `~/.zprofile` (Homebrew + `~/.local/bin` on `PATH`)
+   - `~/.gitconfig` + `~/.config/git/ignore`
    - `~/.ssh/config` (uses 1Password SSH agent when its socket exists, without overriding forwarded SSH agents) and `~/.ssh/authorized_keys` (fetched via `gitHubKeys "mhwtx"`)
    - `~/.homebrew/Brewfile` (profile-aware)
-   - `~/.config/mise/config.toml` (plain TOML, identical across profiles, Renovate-friendly)
+   - `~/.config/mise/config.toml` (plain TOML, identical across profiles, Renovate-tracked via `.github/renovate.json`)
    - `~/.config/fish/config.fish` (identical across profiles, failure-safe) and `~/.config/fish/fish_plugins`
+   - `~/.config/ghostty/config.ghostty`, `~/.config/helix/` (`config.toml` + `ayu_dark` theme), `~/.pi/agent/settings.json`
 3. **Install & configure (`run_*_after_`)**
    - `10-install-homebrew-packages`: runs `brew bundle install --no-upgrade` and warns on unlisted Homebrew drift without deleting anything.
    - `15-setup-github-auth`: runs `gh auth login` (with `--skip-ssh-key` on `interactive`, HTTPS device flow on `headless`) + `gh auth setup-git` before `mise` so GitHub API calls get authenticated rate limits.
    - `20-install-mise-tools`: runs `mise install --yes` using `gh auth token` when available, and removes bootstrap `~/.local/bin/chezmoi` once `mise`-managed `chezmoi` is installed.
+   - `25-setup-op-cli`: if 1Password CLI isn't configured yet, offers to open the 1Password app (for QR sign-in + CLI integration on `interactive`) or run `op account add` (`headless` / manual).
    - `30-setup-fish-shell`: adds Homebrew's `fish` to `/etc/shells` and sets it as the login shell.
    - `40-install-fish-plugins`: syncs `~/.config/fish/fish_plugins` via `fisher update`.
    - `90-post-install-checklist`: prints a live `[x]` / `[ ]` checklist of remaining manual logins (1Password, SSH agent, `gh`, `pi`).

@@ -1,5 +1,4 @@
 {
-  "lastChangelogVersion": "1.6.1",
   "defaultProvider": "anthropic",
   "defaultModel": "claude-sonnet-5-5",
   "defaultThinkingLevel": "high",
@@ -24,13 +23,6 @@
   "transport": "websocket-cached",
   "quietStartup": "header",
   "enableInstallTelemetry": false,
-  "extensionChangelogVersions": {
-    "{\"source\":\"npm:@tintinweb/pi-subagents\",\"scope\":\"user\"}": "0.26.3",
-    "{\"source\":\"npm:@gotgenes/pi-anthropic-auth\",\"scope\":\"user\"}": "3.7.0",
-    "{\"source\":\"npm:pi-lens\",\"scope\":\"user\"}": "4.5.3",
-    "{\"source\":\"npm:pi-subagents\",\"scope\":\"user\"}": "0.90.0",
-    "{\"source\":\"npm:pi-cache-optimizer\",\"scope\":\"user\"}": "2.10.9"
-  },
   "warnings": {
     "anthropicExtraUsage": false
   },

@@ -21,7 +21,8 @@ printf 'Manual sign-in checklist:\n'
 
 # 1Password / op CLI
 if command -v op >/dev/null 2>&1; then
-  if op whoami >/dev/null 2>&1; then
+  op_accounts="$(op account list --format=json 2>/dev/null || true)"
+  if [ -n "${OP_SERVICE_ACCOUNT_TOKEN:-}" ] || { [ -n "$op_accounts" ] && [ "$op_accounts" != "[]" ] && [ "$op_accounts" != "null" ]; }; then
     printf '  [x] 1Password CLI (op)\n'
   else
 {{- if eq $profile "headless" }}

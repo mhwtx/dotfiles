@@ -1,0 +1,15 @@
+{{- $gh := "gh" -}}
+{{- if and (eq .chezmoi.os "darwin") (eq .chezmoi.arch "arm64") -}}
+{{-   $gh = "/opt/homebrew/bin/gh" -}}
+{{- else if and (eq .chezmoi.os "darwin") (eq .chezmoi.arch "amd64") -}}
+{{-   $gh = "/usr/local/bin/gh" -}}
+{{- end -}}
+[credential "https://github.com"]
+	helper = 
+	helper = !{{ $gh }} auth git-credential
+[credential "https://gist.github.com"]
+	helper = 
+	helper = !{{ $gh }} auth git-credential
+[user]
+	name = Michael Willingham
+	email = michael@willingham.io
