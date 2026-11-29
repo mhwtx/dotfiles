@@ -1,71 +1,49 @@
 # dotfiles
 
-Personal dotfiles managed with [chezmoi](https://www.chezmoi.io/).
+My macOS dotfiles, managed with [chezmoi](https://www.chezmoi.io/). Built to take a brand-new MacBook or headless Mac mini from out of the box to ready in one command.
 
-## Bootstrap a brand-new Mac
+## Setting up a new Mac
 
 ```sh
 sh -c "$(curl -fsLS https://get.chezmoi.io/lb)" -- init --apply mhwtx
 ```
 
-During `chezmoi init`, choose the machine profile:
+You'll be asked to pick a profile:
 
-- **`interactive`** — desktop / laptop (e.g. MacBook)
-- **`headless`** — headless node (e.g. Mac mini / Mac Studio)
+- **`interactive`** — MacBooks / desktops (enables Touch ID for `sudo` and installs desktop-only apps)
+- **`headless`** — Mac minis / Mac Studios (skips desktop-only casks and sets up a daily `launchd` auto-updater)
 
-For headless / non-interactive profile selection:
+Over SSH on a headless node, you can skip the prompt:
 
 ```sh
 sh -c "$(curl -fsLS https://get.chezmoi.io/lb)" -- init --apply mhwtx \
   --promptChoice "Machine profile=headless"
 ```
 
-### Bootstrap order
+If you want to switch a machine's profile later:
 
-1. **Prerequisites (`run_once_before_`)**
-   - `00-enable-touchid-sudo`: enables Touch ID for `sudo` via `/etc/pam.d/sudo_local` (`interactive` profile only) so subsequent `sudo` prompts can use Touch ID.
-   - `10-install-xcode-clt`: installs Xcode Command Line Tools headlessly via `softwareupdate` if missing.
-   - `20-install-homebrew`: installs Homebrew non-interactively if missing.
-2. **Dotfiles**
-   - `~/.hushlogin`, `~/.zprofile` (Homebrew + `~/.local/bin` on `PATH`)
-   - `~/.gitconfig` + `~/.config/git/ignore`
-   - `~/.ssh/config` (uses 1Password SSH agent when its socket exists, without overriding forwarded SSH agents) and `~/.ssh/authorized_keys` (fetched via `gitHubKeys "mhwtx"`)
-   - `~/.homebrew/Brewfile` (profile-aware)
-   - `~/.config/mise/config.toml` (plain TOML, identical across profiles, Renovate-tracked via `.github/renovate.json`)
-   - `~/.config/fish/config.fish` (identical across profiles, failure-safe) and `~/.config/fish/fish_plugins`
-   - `~/.config/ghostty/config.ghostty`, `~/.config/helix/` (`config.toml` + `ayu_dark` theme), `~/.pi/agent/settings.json`
-3. **Install & configure (`run_*_after_`)**
-   - `10-install-homebrew-packages`: runs `brew bundle install --no-upgrade` and warns on unlisted Homebrew drift without deleting anything.
-   - `15-setup-github-auth`: runs `gh auth login` (with `--skip-ssh-key` on `interactive`, HTTPS device flow on `headless`) + `gh auth setup-git` before `mise` so GitHub API calls get authenticated rate limits.
-   - `20-install-mise-tools`: runs `mise install --yes` using `gh auth token` when available, and removes bootstrap `~/.local/bin/chezmoi` once `mise`-managed `chezmoi` is installed.
-   - `25-setup-op-cli`: if 1Password CLI isn't configured yet, offers to open the 1Password app (for QR sign-in + CLI integration on `interactive`) or run `op account add` (`headless` / manual).
-   - `27-setup-tailscale`: checks if logged into the `willingham.io` tailnet (`Running` or `Stopped`); if not, joins via `TS_AUTHKEY` or prompts to run `tailscale up --qr` (scannable from iPhone).
-   - `30-setup-fish-shell`: adds Homebrew's `fish` to `/etc/shells` and sets it as the login shell.
-   - `40-install-fish-plugins`: syncs `~/.config/fish/fish_plugins` via `fisher update`.
-   - `60-reload-launch-agents`: loads `io.willingham.dotfiles-update.plist` on `headless` Macs (runs `dotfiles-update` daily at 04:00, logs to `~/Library/Logs/dotfiles-update.log`).
-   - `90-post-install-checklist`: prints a live `[x]` / `[ ]` checklist of remaining manual logins (1Password, SSH agent, `gh`, `pi`).
+```sh
+chezmoi init --prompt && chezmoi apply
+```
 
-## Auto-updates
+## How things are organized
 
-- **Renovate (`.github/renovate.json`):** tracks pinned versions in `dot_config/mise/config.toml` (with a 2-day `minimumReleaseAge`, grouped minor/patch automerge, and manual PRs for major bumps).
-- **Manual / shared command:** run `dotfiles-update` (`~/.local/bin/dotfiles-update`, optional `--no-brew`) to run `chezmoi update`, `mise prune --yes`, and `brew update && brew upgrade`.
-- **Interactive Macs (fish):** `~/.config/fish/conf.d/dotfiles-update.fish` fetches `origin` asynchronously at most once per 24h (0ms startup lag) and offers to run `dotfiles-update` when new commits are available.
-- **Headless Macs (`launchd`):** `~/Library/LaunchAgents/io.willingham.dotfiles-update.plist` runs `dotfiles-update` daily at 04:00 (catches up on wake) and logs to `~/Library/Logs/dotfiles-update.log`.
+- **Homebrew** handles the shell, macOS apps/fonts, and the bootstrap layer. Edit `.chezmoitemplates/Brewfile`.
+- **mise** handles language runtimes and CLI dev tools, pinned in `dot_config/mise/config.toml` and kept up to date by Renovate.
+- **Shell & editor** configs (`fish`, `ghostty`, `helix`, `git`, `ssh`, `pi`) are shared across all machines and written to fail safely when an optional app isn't present.
 
-## Managing packages
+During bootstrap, the scripts install Xcode Command Line Tools, Homebrew, `gh` auth (before `mise` so GitHub downloads don't get rate-limited), global `mise` tools, `fish` + plugins, and guide you through 1Password CLI and Tailscale login if they aren't connected yet.
 
-- **Homebrew (profile-aware):** edit `.chezmoitemplates/Brewfile` (`common` + `interactive`/`headless` blocks) and run `chezmoi apply`.
-- **Global dev tools (`mise`):** edit `dot_config/mise/config.toml` directly (kept as plain TOML so Renovate can update it) and run `chezmoi apply`.
+## Keeping machines up to date
 
-To inspect or prune unlisted Homebrew packages manually:
+Run `dotfiles-update` on any machine (pass `--no-brew` to skip Homebrew). It runs `chezmoi update`, prunes old `mise` versions, and upgrades Homebrew.
+
+- On **interactive** Macs, `fish` checks upstream in the background once a day with no startup delay and offers to run `dotfiles-update` when new commits are waiting.
+- On **headless** Macs, a `launchd` agent runs `dotfiles-update` daily at 4:00 AM and logs to `~/Library/Logs/dotfiles-update.log`.
+
+To check for or clean up Homebrew packages installed outside the Brewfile:
 
 ```sh
 brew bundle cleanup --file=~/.homebrew/Brewfile --taps --brews --casks
 brew bundle cleanup --file=~/.homebrew/Brewfile --taps --brews --casks --force
-```
-
-To switch a machine's profile later:
-
-```sh
-chezmoi init --prompt && chezmoi apply
 ```
