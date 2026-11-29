@@ -54,7 +54,7 @@ sh -c "$(curl -fsLS https://get.chezmoi.io/lb)" -- init --apply mhwtx \
 
 ## Managing packages
 
-- **Homebrew (profile-aware):** edit `.chezmoidata/packages.yaml` (`common`, `interactive`, `headless`) and run `chezmoi apply`.
+- **Homebrew (profile-aware):** edit `.chezmoitemplates/Brewfile` (`common` + `interactive`/`headless` blocks) and run `chezmoi apply`.
 - **Global dev tools (`mise`):** edit `dot_config/mise/config.toml` directly (kept as plain TOML so Renovate can update it) and run `chezmoi apply`.
 
 To inspect or prune unlisted Homebrew packages manually:

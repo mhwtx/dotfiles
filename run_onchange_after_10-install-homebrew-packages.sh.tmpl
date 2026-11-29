@@ -51,7 +51,7 @@ if ! cleanup_output="$(brew bundle cleanup --file="$BREWFILE" "${cleanup_flags[@
   if [ -n "$filtered_output" ]; then
     printf '\n[chezmoi] Homebrew drift detected (installed outside %s):\n' "$BREWFILE"
     printf '%s\n' "$filtered_output"
-    printf 'Add wanted entries to .chezmoidata/packages.yaml, or prune manually with:\n'
+    printf 'Add wanted entries to .chezmoitemplates/Brewfile, or prune manually with:\n'
     printf '  brew bundle cleanup --file=%s %s --force\n' "$BREWFILE" "${cleanup_flags[*]}"
   fi
 fi
