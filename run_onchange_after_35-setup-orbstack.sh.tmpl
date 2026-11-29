@@ -1,0 +1,43 @@
+{{- if eq .chezmoi.os "darwin" -}}
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+for candidate in /opt/homebrew/bin/brew /usr/local/bin/brew; do
+  if [ -x "$candidate" ]; then
+    eval "$("$candidate" shellenv)"
+    break
+  fi
+done
+
+if ! command -v orbctl >/dev/null 2>&1; then
+  printf '[chezmoi] orbctl not found; skipping OrbStack configuration.\n'
+  exit 0
+fi
+
+set_orb_config() {
+  local key="$1"
+  local desired="$2"
+  local current=""
+  current="$(orbctl config get "$key" 2>/dev/null || true)"
+  if [ "$current" != "$desired" ]; then
+    printf '[chezmoi] OrbStack: %s = %s (was %s)\n' "$key" "$desired" "${current:-unset}"
+    orbctl config set "$key" "$desired"
+  fi
+}
+
+# Enforce shared OrbStack settings (leave hardware-specific cpu/memory_mib untouched).
+set_orb_config app.start_at_login true
+set_orb_config rosetta true
+set_orb_config docker.expose_ports_to_lan false
+set_orb_config machines.expose_ports_to_lan false
+set_orb_config k8s.enable false
+
+# Ensure OrbStack is running (non-fatal on a brand-new Mac if first-run approval is still needed).
+if [ "$(orbctl status 2>/dev/null || true)" != "Running" ]; then
+  printf '[chezmoi] Starting OrbStack...\n'
+  if ! orbctl start; then
+    printf '[chezmoi] Warning: OrbStack could not start automatically; open OrbStack.app once to finish setup.\n' >&2
+  fi
+fi
+{{- end }}

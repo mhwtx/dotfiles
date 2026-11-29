@@ -1,0 +1,30 @@
+# AGENTS.md
+
+Repo conventions and invariants for `mhwtx/dotfiles` (chezmoi, **macOS-only**).
+
+## Profiles & scope
+- **macOS-only** (Apple Silicon / Intel). Do not add Linux/Windows-only logic or bloat.
+- Two machine profiles in `~/.config/chezmoi/chezmoi.toml` (`.chezmoi.toml.tmpl`):
+  - `interactive` — MacBooks / desktops (Touch ID `sudo_local`, desktop-only casks, fish interactive update check).
+  - `headless` — Mac minis / Mac Studios (common casks only, `launchd` daily auto-updater `io.willingham.dotfiles-update.plist`).
+- `fish` config (`dot_config/fish/`) and `mise` (`dot_config/mise/config.toml`) are **identical across all profiles** and must be failure-safe when optional apps aren't installed.
+
+## Package boundaries
+- **Homebrew (`.chezmoitemplates/Brewfile`)**: direct profile-aware Brewfile template (no YAML generator). Handles shell/bootstrap (`fish`, `fisher`, `gh`, `mise`), macOS casks/fonts, and macOS-specific formulae. Drift checks must stay non-destructive (`brew bundle cleanup --taps --brews --casks </dev/null`).
+- **`mise` (`dot_config/mise/config.toml`)**: **must stay plain TOML (never `.tmpl`) with pinned versions** so Renovate (`.github/renovate.json`) can update it directly. `chezmoi` itself is `mise`-managed; bootstrap removes `~/.local/bin/chezmoi` once `mise` installs `chezmoi`.
+
+## Bootstrap ordering invariants
+- `gh` is installed via Homebrew (`10-`) and authenticated (`15-`) **before** `mise` (`20-`) so GitHub downloads get authenticated rate limits (5,000 req/hr).
+- `op` (`1password-cli`), `tailscale`, `jq`, and `pi` are installed by `mise` (`20-`), so scripts using them (`25-`, `27-`, `90-`) must run *after* `20-` and load `mise activate bash --shims`.
+- Never put unguarded `onepasswordRead` calls in target templates or blocking interactive prompts in non-TTY runs; a brand-new Mac must finish `chezmoi init --apply mhwtx` cleanly without pre-existing auth.
+
+## Permissions, hygiene & exclusions
+- Keep `private_` prefixes on `private_dot_homebrew`, `private_dot_ssh`, and `private_Library` so chezmoi matches `0700` directory modes (and `0600` on SSH files).
+- Repo-only files (`.github`, `AGENTS.md`, `README.md`) must stay in `.chezmoiignore.tmpl` so they never land in `$HOME`.
+- Never commit secrets, `openclaw` references, or Pi's auto-mutated changelog keys (`lastChangelogVersion`, `extensionChangelogVersions` in `dot_pi/agent/settings.json`).
+- Keep `README.md` concise and evergreen (no tool/version lists or numbered script inventories).
+
+## Verification before committing
+- Render templates for **both** `interactive` and `headless` profiles.
+- Run `bash -n` and `shellcheck` on rendered `run_*.sh.tmpl` scripts and `dot_local/bin/executable_dotfiles-update`.
+- Run `fish -n` on fish configs, `plutil -lint` on rendered plists, and `jq empty` on JSON files.

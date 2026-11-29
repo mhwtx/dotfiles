@@ -78,6 +78,16 @@ if [ -n "$TS_BIN" ]; then
   fi
 fi
 
+# OrbStack
+if command -v orbctl >/dev/null 2>&1; then
+  orb_state="$(orbctl status 2>/dev/null || true)"
+  if [ "$orb_state" = "Running" ]; then
+    printf '  [x] OrbStack (Running)\n'
+  else
+    printf '  [ ] OrbStack: open OrbStack.app or run "orbctl start" (state: %s)\n' "${orb_state:-unknown}"
+  fi
+fi
+
 # pi coding agent
 if command -v pi >/dev/null 2>&1; then
   printf '  [ ] pi coding agent: run "pi" and "/login" to authenticate providers\n'

@@ -1,4 +1,5 @@
 .github
+AGENTS.md
 README.md
 {{- $profile := dig "profile" "interactive" . }}
 {{- if not (and (eq .chezmoi.os "darwin") (eq $profile "headless")) }}
