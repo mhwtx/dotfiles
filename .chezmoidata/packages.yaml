@@ -25,6 +25,7 @@ packages:
         - "fisher"
         - "gh"
         - "mise"
+        - "whosthere"
         - name: "omlahore/tap/removemacai"
           trusted: true
       casks:
