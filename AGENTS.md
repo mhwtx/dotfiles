@@ -11,7 +11,7 @@ Repo conventions and invariants for `mhwtx/dotfiles` (chezmoi, **macOS-only**).
 
 ## Package boundaries
 - **Homebrew (`.chezmoitemplates/Brewfile`)**: direct profile-aware Brewfile template (no YAML generator). Handles shell/bootstrap (`fish`, `fisher`, `gh`, `mise`), macOS casks/fonts, and macOS-specific formulae. Drift checks must stay non-destructive (`brew bundle cleanup --taps --brews --casks </dev/null`).
-- **`mise` (`dot_config/mise/config.toml`)**: **must stay plain TOML (never `.tmpl`) with pinned versions** so Renovate (`.github/renovate.json`) can update it directly. `chezmoi` itself is `mise`-managed; bootstrap removes `~/.local/bin/chezmoi` once `mise` installs `chezmoi`.
+- **`mise` (`dot_config/mise/config.toml`)**: **must stay plain TOML (never `.tmpl`) with pinned versions** so Renovate (`.github/renovate.json`) can update it directly. Exception: tools Renovate can't look up (no GitHub releases, e.g. `1password-cli`, `grok`) use `"latest"` and are moved forward by `mise upgrade` in `dotfiles-update`. `chezmoi` itself is `mise`-managed; bootstrap removes `~/.local/bin/chezmoi` once `mise` installs `chezmoi`.
 
 ## Bootstrap ordering invariants
 - `gh` is installed via Homebrew (`10-`) and authenticated (`15-`) **before** `mise` (`20-`) so GitHub downloads get authenticated rate limits (5,000 req/hr).

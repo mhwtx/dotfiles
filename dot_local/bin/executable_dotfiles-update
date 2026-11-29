@@ -49,6 +49,9 @@ if command -v chezmoi >/dev/null 2>&1; then
 fi
 
 if command -v mise >/dev/null 2>&1; then
+  # Pinned tools stay put; only tools set to "latest" move forward here.
+  log "Upgrading mise tools tracking latest..."
+  mise upgrade --yes
   log "Pruning superseded mise tool versions..."
   mise prune --yes
 fi
