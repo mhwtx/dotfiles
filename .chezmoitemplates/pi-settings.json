@@ -14,7 +14,9 @@
     "npm:pi-cache-optimizer",
     "npm:pi-perf",
     "git:github.com/michael-denyer/pstack-claude",
-    "npm:@injaneity/pi-computer-use"
+    "npm:@injaneity/pi-computer-use",
+    "npm:pi-autoresearch",
+    "npm:@ollama/pi-web-search"
   ],
   "compaction": {
     "enabled": true
