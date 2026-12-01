@@ -4,10 +4,8 @@ shell-integration-features = ssh-terminfo,ssh-env
 # appearance
 font-family = MesloLGL Nerd Font
 font-size = 12
-macos-icon = custom-style
-macos-icon-frame = plastic
-macos-icon-ghost-color = #ffffff
-macos-icon-screen-color = #000000,#000000
+macos-icon = custom
+macos-custom-icon = ~/.config/ghostty/icons/ghostty-tile-graphite-dark.icns
 theme = Ayu
 window-width = 140
 window-height = 35

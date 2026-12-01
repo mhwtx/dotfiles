@@ -1,0 +1,7 @@
+# Ghostty app icon from lukejanicke/ghostty-app-icons, tracked on main.
+# chezmoi re-downloads it once refreshPeriod elapses (on `chezmoi update`/`apply`,
+# e.g. via dotfiles-update) and only rewrites the file when its content changes.
+[".config/ghostty/icons/ghostty-tile-graphite-dark.icns"]
+    type = "file"
+    url = "https://raw.githubusercontent.com/lukejanicke/ghostty-app-icons/main/icons/tile/ghostty-tile-graphite-dark.icns"
+    refreshPeriod = "168h"
