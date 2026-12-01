@@ -36,17 +36,6 @@ if status is-interactive
     end
 end
 
-# Abbreviations
-abbr -a c chezmoi
-abbr -a cls clear
-abbr -a d docker
-abbr -a e exit
-abbr -a ff fastfetch
-abbr -a k kubectl
-abbr -a nsmi nvidia-smi
-abbr -a t temporal
-abbr -a tf tofu
-
 # OrbStack (only if installed)
 if test -f "$HOME/.orbstack/shell/init2.fish"
     source "$HOME/.orbstack/shell/init2.fish"
