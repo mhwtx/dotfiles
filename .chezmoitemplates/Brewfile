@@ -16,7 +16,6 @@ brew "omlahore/tap/removemacai", trusted: true
 {{- if eq .chezmoi.os "darwin" }}
 
 cask "1password"
-cask "coteditor"
 cask "font-atkinson-hyperlegible-next"
 cask "font-meslo-lg-nerd-font"
 cask "ghostty"
@@ -24,13 +23,10 @@ cask "grok-bot"
 cask "mole-app"
 cask "orbstack"
 cask "raycast"
-cask "t3-code"
 cask "tailscale-app"
 cask "thaw@beta"
 {{-   if eq $profile "interactive" }}
 cask "balenaetcher"
-cask "google-gemini"
-cask "openusage"
 cask "spotify"
 cask "webull"
 {{-   end }}
