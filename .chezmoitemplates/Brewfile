@@ -29,7 +29,6 @@ cask "tailscale-app"
 cask "thaw@beta"
 {{-   if eq $profile "interactive" }}
 cask "balenaetcher"
-cask "brave-origin"
 cask "spotify"
 cask "webull"
 {{-   end }}
