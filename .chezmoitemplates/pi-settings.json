@@ -10,7 +10,6 @@
   "packages": [
     "npm:@gotgenes/pi-anthropic-auth",
     "npm:pi-lens",
-    "npm:pi-subagents",
     "npm:pi-cache-optimizer",
     "npm:pi-autoresearch"
   ],
