@@ -10,13 +10,8 @@
   "packages": [
     "npm:@gotgenes/pi-anthropic-auth",
     "npm:pi-lens",
-    "npm:pi-subagents",
     "npm:pi-cache-optimizer",
-    "npm:pi-perf",
-    "git:github.com/michael-denyer/pstack-claude",
-    "npm:@injaneity/pi-computer-use",
-    "npm:pi-autoresearch",
-    "npm:@ollama/pi-web-search"
+    "npm:pi-autoresearch"
   ],
   "compaction": {
     "enabled": true
