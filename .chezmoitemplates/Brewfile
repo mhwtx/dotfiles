@@ -24,6 +24,7 @@ cask "grok-build-app"
 cask "mole-app"
 cask "obsidian"
 cask "orbstack"
+cask "slack"
 cask "tailscale-app"
 cask "thaw@beta"
 {{-   if eq $profile "interactive" }}
