@@ -30,7 +30,7 @@ chezmoi init --prompt && chezmoi apply
 
 - **Homebrew** handles the shell, macOS apps/fonts, and the bootstrap layer. Edit `.chezmoitemplates/Brewfile`.
 - **mise** handles language runtimes and CLI dev tools, pinned in `dot_config/mise/config.toml` and kept up to date by Renovate.
-- **Shell & editor** configs (`fish`, `ghostty`, `helix`, `git`, `ssh`, `pi`) are shared across all machines and written to fail safely when an optional app isn't present.
+- **Shell & editor** configs (`fish`, `ghostty`, `helix`, `git`, `ssh`) are shared across all machines and written to fail safely when an optional app isn't present.
 
 During bootstrap, the scripts install Xcode Command Line Tools, Homebrew, `gh` auth (before `mise` so GitHub downloads don't get rate-limited), global `mise` tools, `fish` + plugins, and guide you through 1Password CLI and Tailscale login if they aren't connected yet.
 

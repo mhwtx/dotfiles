@@ -7,12 +7,6 @@ end
 
 # Paths (failure-safe)
 fish_add_path --path --prepend "$HOME/.local/bin"
-if test -d "$HOME/.lmstudio/bin"
-    fish_add_path --path --append "$HOME/.lmstudio/bin"
-end
-if test -d /opt/cuda/bin
-    fish_add_path --path --append /opt/cuda/bin
-end
 
 # mise runtime & dev tool manager
 if command -q mise

@@ -15,13 +15,13 @@ Repo conventions and invariants for `mhwtx/dotfiles` (chezmoi, **macOS-only**).
 
 ## Bootstrap ordering invariants
 - `gh` is installed via Homebrew (`10-`) and authenticated (`15-`) **before** `mise` (`20-`) so GitHub downloads get authenticated rate limits (5,000 req/hr).
-- `op` (`1password-cli`), `tailscale`, `jq`, and `pi` are installed by `mise` (`20-`), so scripts using them (`25-`, `27-`, `90-`) must run *after* `20-` and load `mise activate bash --shims`.
+- `op` (`1password-cli`), `tailscale`, and `jq` are installed by `mise` (`20-`), so scripts using them (`25-`, `27-`, `90-`) must run *after* `20-` and load `mise activate bash --shims`.
 - Never put unguarded `onepasswordRead` calls in target templates or blocking interactive prompts in non-TTY runs; a brand-new Mac must finish `chezmoi init --apply mhwtx` cleanly without pre-existing auth.
 
 ## Permissions, hygiene & exclusions
 - Keep `private_` prefixes on `private_dot_homebrew`, `private_dot_ssh`, and `private_Library` so chezmoi matches `0700` directory modes (and `0600` on SSH files).
 - Repo-only files (`.github`, `AGENTS.md`, `README.md`) must stay in `.chezmoiignore.tmpl` so they never land in `$HOME`.
-- Never commit secrets, `openclaw` references, or Pi's auto-mutated changelog keys (`lastChangelogVersion`, `extensionChangelogVersions` in `.chezmoitemplates/pi-settings.json` — preserved at runtime by `dot_pi/agent/modify_settings.json.tmpl`).
+- Never commit secrets or `openclaw` references.
 - Keep `README.md` concise and evergreen (no tool/version lists or numbered script inventories).
 
 ## Verification before committing

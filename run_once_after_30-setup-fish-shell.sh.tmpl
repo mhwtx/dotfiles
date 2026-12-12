@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-for candidate in /opt/homebrew/bin/brew /usr/local/bin/brew /home/linuxbrew/.linuxbrew/bin/brew; do
+for candidate in /opt/homebrew/bin/brew /usr/local/bin/brew; do
   if [ -x "$candidate" ]; then
     eval "$("$candidate" shellenv)"
     break
@@ -26,17 +26,9 @@ if ! grep -qxF "$FISH_BIN" /etc/shells; then
   printf '%s\n' "$FISH_BIN" | sudo tee -a /etc/shells >/dev/null
 fi
 
-{{- if eq .chezmoi.os "darwin" }}
 CURRENT_SHELL="$(dscl . -read "/Users/$USER" UserShell | awk '{print $2}')"
-{{- else }}
-CURRENT_SHELL="$(getent passwd "$USER" | cut -d: -f7)"
-{{- end }}
 
 if [ "$CURRENT_SHELL" != "$FISH_BIN" ]; then
   printf '[chezmoi] Setting login shell to %s (was %s)...\n' "$FISH_BIN" "$CURRENT_SHELL"
-{{- if eq .chezmoi.os "darwin" }}
   sudo chsh -s "$FISH_BIN" "$USER"
-{{- else }}
-  chsh -s "$FISH_BIN"
-{{- end }}
 fi

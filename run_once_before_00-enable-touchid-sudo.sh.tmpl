@@ -1,5 +1,5 @@
 {{- $profile := dig "profile" "interactive" . -}}
-{{- if and (eq .chezmoi.os "darwin") (eq $profile "interactive") -}}
+{{- if eq $profile "interactive" -}}
 #!/usr/bin/env bash
 
 set -euo pipefail
