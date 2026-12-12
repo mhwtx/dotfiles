@@ -11,6 +11,7 @@ brew "fish"
 brew "fisher"
 brew "gh"
 brew "mise"
+brew "speedtest-go"
 brew "whosthere"
 brew "omlahore/tap/removemacai", trusted: true
 {{- if eq .chezmoi.os "darwin" }}
