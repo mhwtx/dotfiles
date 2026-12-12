@@ -19,7 +19,7 @@ for arg in "$@"; do
   esac
 done
 
-for candidate in /opt/homebrew/bin/brew /usr/local/bin/brew /home/linuxbrew/.linuxbrew/bin/brew; do
+for candidate in /opt/homebrew/bin/brew /usr/local/bin/brew; do
   if [ -x "$candidate" ]; then
     eval "$("$candidate" shellenv)"
     break
@@ -59,7 +59,10 @@ fi
 if [ "$RUN_BREW" -eq 1 ] && command -v brew >/dev/null 2>&1; then
   log "Updating Homebrew formulae and casks..."
   brew update
-  brew upgrade
+  # --greedy: also upgrade auto_updates casks (e.g. grok-bot, mole-app), which
+  # plain `brew upgrade` skips; they otherwise stay outdated forever on headless
+  # Macs and make `brew bundle check` fail. Formulae (e.g. mise) upgrade either way.
+  brew upgrade --greedy
 fi
 
 log "Done."

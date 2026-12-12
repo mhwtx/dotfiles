@@ -3,7 +3,7 @@
 
 set -euo pipefail
 
-for candidate in /opt/homebrew/bin/brew /usr/local/bin/brew /home/linuxbrew/.linuxbrew/bin/brew; do
+for candidate in /opt/homebrew/bin/brew /usr/local/bin/brew; do
   if [ -x "$candidate" ]; then
     eval "$("$candidate" shellenv)"
     break
@@ -86,11 +86,6 @@ if command -v orbctl >/dev/null 2>&1; then
   else
     printf '  [ ] OrbStack: open OrbStack.app or run "orbctl start" (state: %s)\n' "${orb_state:-unknown}"
   fi
-fi
-
-# pi coding agent
-if command -v pi >/dev/null 2>&1; then
-  printf '  [ ] pi coding agent: run "pi" and "/login" to authenticate providers\n'
 fi
 
 printf '\nNext:\n'

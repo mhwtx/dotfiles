@@ -1,4 +1,3 @@
-{{- if eq .chezmoi.os "darwin" -}}
 #!/usr/bin/env bash
 
 set -euo pipefail
@@ -40,4 +39,3 @@ if ! xcode-select -p >/dev/null 2>&1 && [ -d /Library/Developer/CommandLineTools
 fi
 
 xcode-select -p >/dev/null 2>&1
-{{- end }}

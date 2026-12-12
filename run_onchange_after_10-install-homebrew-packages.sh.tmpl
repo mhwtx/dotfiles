@@ -11,7 +11,7 @@ BREW_BIN=""
 if command -v brew >/dev/null 2>&1; then
   BREW_BIN="$(command -v brew)"
 else
-  for candidate in /opt/homebrew/bin/brew /usr/local/bin/brew /home/linuxbrew/.linuxbrew/bin/brew; do
+  for candidate in /opt/homebrew/bin/brew /usr/local/bin/brew; do
     if [ -x "$candidate" ]; then
       BREW_BIN="$candidate"
       break
@@ -37,10 +37,7 @@ fi
 printf '[chezmoi] Syncing Homebrew packages (profile: %s)...\n' {{ $profile | quote }}
 brew bundle install --file="$BREWFILE" --no-upgrade
 
-cleanup_flags=(--taps --brews)
-{{- if eq .chezmoi.os "darwin" }}
-cleanup_flags+=(--casks)
-{{- end }}
+cleanup_flags=(--taps --brews --casks)
 
 # Check for installed taps, formulae, or casks not declared in Brewfile.
 # Redirect stdin from /dev/null so Homebrew never prompts or uninstalls anything.

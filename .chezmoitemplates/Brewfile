@@ -13,7 +13,6 @@ brew "gh"
 brew "mise"
 brew "whosthere"
 brew "omlahore/tap/removemacai", trusted: true
-{{- if eq .chezmoi.os "darwin" }}
 
 cask "1password"
 cask "font-atkinson-hyperlegible-next"
@@ -32,4 +31,3 @@ cask "balenaetcher"
 cask "spotify"
 cask "webull"
 {{-   end }}
-{{- end }}
