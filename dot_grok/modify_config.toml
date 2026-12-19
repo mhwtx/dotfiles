@@ -1,0 +1,571 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# chezmoi modify_ script for ~/.grok/config.toml: merge the managed settings
+# below into any existing file (or create it), preserving every other table
+# and key, and emit the sections in a clean, organized order.
+#
+# Runtime: stock macOS only. This runs while chezmoi applies target files,
+# i.e. after Xcode CLT (run_once_before_10) but before Homebrew packages and
+# mise tools are installed, so it cannot rely on tomllib/tomli (stock python3
+# is 3.9), tomlkit, yq, or jq. It therefore uses a small dependency-free
+# Python 3 parser/validator (stdlib only, 3.9-compatible) driven by bash.
+# On invalid TOML it exits non-zero and prints nothing, so chezmoi leaves the
+# existing file untouched.
+
+current_file="$(mktemp)"
+trap 'rm -f "$current_file"' EXIT
+cat >"$current_file"
+
+if ! command -v python3 >/dev/null 2>&1; then
+  if grep -q '[^[:space:]]' "$current_file"; then
+    printf '[chezmoi] python3 not found; leaving %s unchanged.\n' "$HOME/.grok/config.toml" >&2
+    cat "$current_file"
+  else
+    cat <<'__CHEZMOI_GROK_CONFIG__'
+[models]
+default = "gemini-helium"
+default_reasoning_effort = "xhigh"
+
+[subagents.models]
+general-purpose = "muse-ember-1.1"
+
+[model."muse-ember-1.1"]
+reasoning_efforts = [{ value = "max", default = true }]
+
+[ui]
+compact_mode = false
+turn_token_count = true
+show_timeline = true
+theme = "terminal"
+auto_dark_theme = "terminal"
+__CHEZMOI_GROK_CONFIG__
+  fi
+  exit 0
+fi
+
+python3 - "$current_file" <<'PYEOF'
+import sys
+
+BARE_CHARS = set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-")
+
+
+class TomlError(ValueError):
+    pass
+
+
+def new_section(parts, is_array):
+    return {"parts": parts, "array": is_array, "entries": []}
+
+
+def new_entry(kind, parts, lines):
+    return {"kind": kind, "parts": parts, "lines": lines}
+
+
+class Parser:
+    def __init__(self, text):
+        self.s = text
+        self.n = len(text)
+        self.pos = 0
+        self.sections = [new_section(None, False)]
+        self.seen_types = {}
+
+    def error(self, message):
+        line = self.s.count("\n", 0, self.pos) + 1
+        raise TomlError("%s (line %d)" % (message, line))
+
+    def skip_inline_ws(self, i):
+        while i < self.n and self.s[i] in " \t":
+            i += 1
+        return i
+
+    def parse_basic_string(self, i):
+        # Single-line basic string at s[i] == '"'; returns (value, next_index).
+        out = []
+        i += 1
+        while i < self.n:
+            c = self.s[i]
+            if c == '"':
+                return "".join(out), i + 1
+            if c == "\n":
+                break
+            if c == "\\":
+                if i + 1 >= self.n:
+                    break
+                esc = self.s[i + 1]
+                simple = {
+                    "b": "\b", "t": "\t", "n": "\n", "f": "\f",
+                    "r": "\r", '"': '"', "\\": "\\",
+                }
+                if esc in simple:
+                    out.append(simple[esc])
+                    i += 2
+                    continue
+                if esc == "u" or esc == "U":
+                    width = 4 if esc == "u" else 8
+                    digits = self.s[i + 2:i + 2 + width]
+                    if len(digits) != width:
+                        self.error("bad unicode escape")
+                    try:
+                        out.append(chr(int(digits, 16)))
+                    except (ValueError, OverflowError):
+                        self.error("bad unicode escape")
+                    i += 2 + width
+                    continue
+                self.error("invalid escape sequence")
+            out.append(c)
+            i += 1
+        self.pos = i
+        self.error("unterminated string")
+
+    def parse_literal_string(self, i):
+        end = self.s.find("'", i + 1)
+        newline = self.s.find("\n", i + 1)
+        if end == -1 or (newline != -1 and newline < end):
+            self.pos = i
+            self.error("unterminated literal string")
+        return self.s[i + 1:end], end + 1
+
+    def parse_key_parts(self, i):
+        parts = []
+        while True:
+            i = self.skip_inline_ws(i)
+            if i >= self.n:
+                self.pos = i
+                self.error("expected a key")
+            c = self.s[i]
+            if c == '"':
+                value, i = self.parse_basic_string(i)
+            elif c == "'":
+                value, i = self.parse_literal_string(i)
+            else:
+                j = i
+                while j < self.n and self.s[j] in BARE_CHARS:
+                    j += 1
+                if j == i:
+                    self.pos = i
+                    self.error("expected a key")
+                value = self.s[i:j]
+                i = j
+            parts.append(value)
+            i = self.skip_inline_ws(i)
+            if i < self.n and self.s[i] == ".":
+                i += 1
+                continue
+            return parts, i
+
+    def consume_string(self, i):
+        quote = self.s[i]
+        if self.s.startswith(quote * 3, i):
+            j = i + 3
+            while j < self.n:
+                if quote == '"' and self.s[j] == "\\":
+                    j += 2
+                    continue
+                if self.s.startswith(quote * 3, j):
+                    return j + 3
+                j += 1
+            self.pos = i
+            self.error("unterminated multiline string")
+        j = i + 1
+        while j < self.n:
+            c = self.s[j]
+            if c == "\n":
+                break
+            if quote == '"' and c == "\\":
+                j += 2
+                continue
+            if c == quote:
+                return j + 1
+            j += 1
+        self.pos = i
+        self.error("unterminated string")
+
+    def scan_balanced(self, i, opener, closer):
+        depth = 0
+        while i < self.n:
+            c = self.s[i]
+            if c == '"' or c == "'":
+                i = self.consume_string(i)
+                continue
+            if c == "#":
+                newline = self.s.find("\n", i)
+                i = self.n if newline == -1 else newline
+                continue
+            if c == opener:
+                depth += 1
+            elif c == closer:
+                depth -= 1
+                if depth == 0:
+                    return i + 1
+            i += 1
+        self.pos = i
+        self.error("unterminated value")
+
+    def scan_value(self, i):
+        i = self.skip_inline_ws(i)
+        if i >= self.n or self.s[i] == "\n":
+            self.pos = i
+            self.error("missing value")
+        c = self.s[i]
+        if c == '"' or c == "'":
+            return self.consume_string(i)
+        if c == "[":
+            return self.scan_balanced(i, "[", "]")
+        if c == "{":
+            return self.scan_balanced(i, "{", "}")
+        j = i
+        while j < self.n and self.s[j] not in " \t\n#":
+            j += 1
+        token = self.s[i:j]
+        # Datetime values may contain a space instead of 'T'.
+        if len(token) == 10 and token[4:5] == "-" and token[7:8] == "-":
+            k = self.skip_inline_ws(j)
+            m = k
+            while m < self.n and self.s[m] not in " \t\n#":
+                m += 1
+            second = self.s[k:m]
+            if ":" in second:
+                return m
+        return j
+
+    def finish_line(self, i):
+        i = self.skip_inline_ws(i)
+        if i < self.n and self.s[i] == "#":
+            newline = self.s.find("\n", i)
+            i = self.n if newline == -1 else newline
+        if i < self.n and self.s[i] != "\n":
+            self.pos = i
+            self.error("unexpected trailing characters")
+        return i + 1 if i < self.n else i
+
+    def parse_header(self, line_start):
+        i = self.skip_inline_ws(self.pos)
+        is_array = self.s.startswith("[[", i)
+        i += 2 if is_array else 1
+        parts, i = self.parse_key_parts(i)
+        i = self.skip_inline_ws(i)
+        closing = "]]" if is_array else "]"
+        if not self.s.startswith(closing, i):
+            self.pos = i
+            self.error("malformed table header")
+        i += len(closing)
+        self.pos = self.finish_line(i)
+        key = tuple(parts)
+        if key in self.seen_types:
+            if self.seen_types[key] != is_array or not is_array:
+                self.error("duplicate table [%s]" % ".".join(parts))
+        else:
+            self.seen_types[key] = is_array
+        section = new_section(parts, is_array)
+        self.sections.append(section)
+        return section
+
+    def parse(self):
+        current = self.sections[0]
+        seen_keys = {(): set()}
+        while self.pos < self.n:
+            line_start = self.pos
+            line_end = self.s.find("\n", self.pos)
+            if line_end == -1:
+                line_end = self.n
+            line = self.s[line_start:line_end]
+            stripped = line.strip()
+            if stripped == "":
+                current["entries"].append(new_entry("blank", None, []))
+                self.pos = line_end + 1 if line_end < self.n else self.n
+                continue
+            if stripped.startswith("#"):
+                current["entries"].append(
+                    new_entry("comment", None, [line.rstrip()]))
+                self.pos = line_end + 1 if line_end < self.n else self.n
+                continue
+            if stripped.startswith("["):
+                current = self.parse_header(line_start)
+                seen_keys[id(current)] = set()
+                continue
+            parts, i = self.parse_key_parts(self.pos)
+            i = self.skip_inline_ws(i)
+            if i >= self.n or self.s[i] != "=":
+                self.pos = i
+                self.error("expected '=' after key")
+            i += 1
+            i = self.scan_value(i)
+            end = self.finish_line(i)
+            entry_key = tuple(parts)
+            keys_here = seen_keys.setdefault(id(current), set())
+            if entry_key in keys_here:
+                self.pos = line_start
+                self.error("duplicate key %s" % ".".join(parts))
+            keys_here.add(entry_key)
+            raw = self.s[line_start:end]
+            lines = [row.rstrip() for row in raw.split("\n")]
+            while lines and lines[-1] == "":
+                lines.pop()
+            current["entries"].append(new_entry("key", parts, lines))
+            self.pos = end
+        return self.sections
+
+
+def format_part(part):
+    if part and all(c in BARE_CHARS for c in part):
+        return part
+    out = []
+    for c in part:
+        if c == "\\":
+            out.append("\\\\")
+        elif c == '"':
+            out.append('\\"')
+        elif c == "\n":
+            out.append("\\n")
+        elif c == "\r":
+            out.append("\\r")
+        elif c == "\t":
+            out.append("\\t")
+        elif ord(c) < 32:
+            out.append("\\u%04X" % ord(c))
+        else:
+            out.append(c)
+    return '"' + "".join(out) + '"'
+
+
+def format_header(section):
+    inner = ".".join(format_part(p) for p in section["parts"])
+    return "[[" + inner + "]]" if section["array"] else "[" + inner + "]"
+
+
+MANAGED = [
+    (("models",), [
+        ("default", '"gemini-helium"'),
+        ("default_reasoning_effort", '"xhigh"'),
+    ]),
+    (("subagents", "models"), [
+        ("general-purpose", '"muse-ember-1.1"'),
+    ]),
+    (("model", "muse-ember-1.1"), [
+        ("reasoning_efforts", '[{ value = "max", default = true }]'),
+    ]),
+    (("ui",), [
+        ("compact_mode", "false"),
+        ("turn_token_count", "true"),
+        ("show_timeline", "true"),
+        ("theme", '"terminal"'),
+        ("auto_dark_theme", '"terminal"'),
+    ]),
+]
+
+
+def section_rank(section):
+    parts = section["parts"]
+    if parts is None:
+        return (0, 0)
+    first = parts[0]
+    if first == "models":
+        return (10, 0 if len(parts) == 1 else 1)
+    if first == "subagents":
+        if tuple(parts) == ("subagents",):
+            return (20, 0)
+        if tuple(parts) == ("subagents", "models"):
+            return (20, 1)
+        return (20, 2)
+    if tuple(parts) == ("model", "muse-ember-1.1") and not section["array"]:
+        return (30, 0)
+    if first == "ui":
+        return (40, 0 if len(parts) == 1 else 1)
+    if first == "model":
+        return (50, 0)
+    if first == "marketplace":
+        if tuple(parts) == ("marketplace",):
+            return (60, 0)
+        if tuple(parts) == ("marketplace", "sources"):
+            return (60, 1)
+        return (60, 2)
+    if first == "consent":
+        return (70, 0)
+    if first == "plugins":
+        return (80, 0)
+    return (100, 0)
+
+
+def check_header_conflicts(sections):
+    # A dotted/inline entry in an ancestor section that defines a table which
+    # also has a [header] is invalid TOML; refuse rather than rewrite it.
+    headers = [
+        tuple(section["parts"]) for section in sections
+        if section["parts"] is not None
+    ]
+    for section in sections:
+        base = tuple(section["parts"] or ())
+        for entry in section["entries"]:
+            if entry["kind"] != "key":
+                continue
+            full = base + tuple(entry["parts"])
+            for header in headers:
+                if len(base) < len(header) and full[:len(header)] == header:
+                    raise TomlError(
+                        "entry %s defines table [%s] that is also declared "
+                        "with a header" % (".".join(full), ".".join(header)))
+
+
+def rewrite_key(entry, new_parts):
+    joined = "\n".join(entry["lines"])
+    probe = Parser(joined)
+    _old_parts, i = probe.parse_key_parts(0)
+    i = probe.skip_inline_ws(i)
+    rest = joined[i + 1:].lstrip(" \t") if joined[i:i + 1] == "=" else joined
+    new_key = ".".join(format_part(part) for part in new_parts)
+    return new_entry("key", list(new_parts), (new_key + " = " + rest).split("\n"))
+
+
+def apply_managed(sections):
+    for wanted_parts, wanted_keys in MANAGED:
+        target = None
+        for section in sections:
+            if section["parts"] == list(wanted_parts) and not section["array"]:
+                target = section
+                break
+        if target is None:
+            target = new_section(list(wanted_parts), False)
+            sections.append(target)
+        wanted_names = [name for name, _value in wanted_keys]
+        # Dotted-key spellings of paths under the target table elsewhere
+        # (e.g. `models.explore = ...` inside [subagents]) would collide with
+        # the canonical [target] header. Managed keys are replaced by the
+        # canonical entry; other keys are relocated into the target section
+        # with their key prefix stripped, preserving value and semantics.
+        relocated = []
+        for section in sections:
+            if section is target:
+                continue
+            base = tuple(section["parts"] or ())
+            kept = []
+            for entry in section["entries"]:
+                if entry["kind"] != "key":
+                    kept.append(entry)
+                    continue
+                full = base + tuple(entry["parts"])
+                if full[:len(wanted_parts)] != wanted_parts:
+                    kept.append(entry)
+                    continue
+                if len(full) == len(wanted_parts):
+                    raise TomlError(
+                        "entry %s defines the managed table [%s] as a value; "
+                        "refusing to rewrite" % (".".join(full), ".".join(wanted_parts)))
+                stripped = full[len(wanted_parts):]
+                if stripped in [(name,) for name in wanted_names]:
+                    continue
+                if len(stripped) > 1 and stripped[0] in wanted_names:
+                    raise TomlError(
+                        "entry %s extends managed key %s; refusing to rewrite"
+                        % (".".join(full), stripped[0]))
+                relocated.append(rewrite_key(entry, stripped))
+            section["entries"] = kept
+        target["entries"] = target["entries"] + relocated
+        extras = [
+            entry for entry in target["entries"]
+            if not (
+                entry["kind"] == "key"
+                and tuple(entry["parts"]) in [(name,) for name in wanted_names]
+            )
+        ]
+        managed_entries = [
+            new_entry("key", [name], ["%s = %s" % (format_part(name), value)])
+            for name, value in wanted_keys
+        ]
+        target["entries"] = managed_entries + extras
+    return sections
+
+
+def emit(sections):
+    blocks = []
+    for section in sorted(sections, key=section_rank):
+        lines = []
+        if section["parts"] is not None:
+            lines.append(format_header(section))
+        body = []
+        started = False
+        pending_blank = False
+        for entry in section["entries"]:
+            if entry["kind"] == "blank":
+                if started:
+                    pending_blank = True
+                continue
+            if pending_blank:
+                body.append("")
+                pending_blank = False
+            body.extend(entry["lines"])
+            started = True
+        if section["parts"] is None and not body:
+            continue
+        lines.extend(body)
+        blocks.append("\n".join(lines))
+    return "\n\n".join(blocks) + "\n"
+
+
+def key_paths(sections):
+    paths = set()
+    for section in sections:
+        base = tuple(section["parts"] or ())
+        for entry in section["entries"]:
+            if entry["kind"] == "key":
+                paths.add(base + tuple(entry["parts"]))
+    return paths
+
+
+def validate_output(output, input_sections):
+    output_sections = Parser(output).parse()
+    for wanted_parts, wanted_keys in MANAGED:
+        target = None
+        for section in output_sections:
+            if section["parts"] == list(wanted_parts) and not section["array"]:
+                target = section
+                break
+        if target is None:
+            raise TomlError("managed section missing after merge: %s" % (wanted_parts,))
+        for name, value in wanted_keys:
+            expected = "%s = %s" % (format_part(name), value)
+            found = [
+                entry for entry in target["entries"]
+                if entry["kind"] == "key" and entry["parts"] == [name]
+            ]
+            if len(found) != 1 or found[0]["lines"] != [expected]:
+                raise TomlError("managed key not applied cleanly: %s.%s" % (wanted_parts, name))
+    missing = key_paths(input_sections) - key_paths(output_sections)
+    if missing:
+        raise TomlError("merge would lose keys: %s" % (sorted(missing),))
+    return output_sections
+
+
+def main():
+    if len(sys.argv) != 2:
+        sys.stderr.write("usage: modify_config.toml <current-file>\n")
+        return 2
+    try:
+        with open(sys.argv[1], "rb") as handle:
+            raw = handle.read()
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise TomlError("existing file is not valid UTF-8: %s" % (exc,))
+        if text.startswith("\ufeff"):
+            text = text[1:]
+        text = text.replace("\r\n", "\n").replace("\r", "\n")
+        if text.strip() == "":
+            input_sections = [new_section(None, False)]
+        else:
+            input_sections = Parser(text).parse()
+            check_header_conflicts(input_sections)
+        sections = apply_managed(input_sections)
+        output = emit(sections)
+        validate_output(output, input_sections)
+    except TomlError as exc:
+        sys.stderr.write(
+            "modify_config.toml: refusing to rewrite ~/.grok/config.toml: %s\n" % (exc,))
+        return 1
+    sys.stdout.write(output)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+PYEOF
