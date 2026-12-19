@@ -28,7 +28,6 @@ cask "slack"
 cask "tailscale-app"
 cask "thaw@beta"
 {{-   if eq $profile "interactive" }}
-cask "etcher"
 cask "spotify"
 cask "webull"
 {{-   end }}
