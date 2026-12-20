@@ -16,15 +16,18 @@ if [ ! -f /etc/pam.d/sudo_local.template ] && [ ! -f "$SUDO_LOCAL" ]; then
 fi
 
 printf '[chezmoi] Enabling Touch ID for sudo (%s)...\n' "$SUDO_LOCAL"
-if [ -f "$SUDO_LOCAL" ]; then
-  {
-    if [ -s "$SUDO_LOCAL" ] && [ -n "$(tail -c 1 "$SUDO_LOCAL" 2>/dev/null)" ]; then
-      printf '\n'
-    fi
-    printf 'auth       sufficient     pam_tid.so\n'
-  } | sudo tee -a "$SUDO_LOCAL" >/dev/null
-else
+CREATED=0
+if [ ! -f "$SUDO_LOCAL" ]; then
   sudo cp /etc/pam.d/sudo_local.template "$SUDO_LOCAL"
+  CREATED=1
+fi
+{
+  if [ -s "$SUDO_LOCAL" ] && [ -n "$(tail -c 1 "$SUDO_LOCAL" 2>/dev/null)" ]; then
+    printf '\n'
+  fi
+  printf 'auth       sufficient     pam_tid.so\n'
+} | sudo tee -a "$SUDO_LOCAL" >/dev/null
+if [ "$CREATED" -eq 1 ]; then
   sudo chmod 0444 "$SUDO_LOCAL"
 fi
 {{- else -}}

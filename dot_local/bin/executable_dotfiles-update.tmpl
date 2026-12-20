@@ -48,17 +48,48 @@ acquire_lock() {
     # Only reclaim a pid-less lock once it is old (holder died in window).
     local now lock_mtime
     now="$(date +%s)"
-    lock_mtime="$(stat -f %m "$LOCK_DIR" 2>/dev/null || stat -c %Y "$LOCK_DIR" 2>/dev/null || echo "$now")"
+    lock_mtime="$(stat -c %Y "$LOCK_DIR" 2>/dev/null || stat -f %m "$LOCK_DIR" 2>/dev/null || echo "$now")"
     if [ "$((now - lock_mtime))" -lt 60 ]; then
       printf '[dotfiles-update] Another update is starting (%s); exiting.\n' "$LOCK_DIR"
       return 1
     fi
   fi
-  # Stale lock (dead pid, or pid-less and old): reclaim atomically. Only
-  # one contender can move the lock dir aside; the rest see it vanish.
+  # Stale lock (dead pid, or pid-less and old): move it aside, then verify
+  # the directory we moved is the one judged stale (same inode, pid still
+  # dead/absent, pid-less moved lock still old). If a new owner legitimately
+  # acquired the lock in the meantime and we displaced it, restore its lock
+  # directory and exit instead of running concurrently with it.
+  local decided_inode
+  decided_inode="$(stat -c %i "$LOCK_DIR" 2>/dev/null || stat -f %i "$LOCK_DIR" 2>/dev/null || true)"
   local stale_dir="$LOCK_DIR.stale.$$"
   if ! mv "$LOCK_DIR" "$stale_dir" 2>/dev/null; then
     printf '[dotfiles-update] Another update is already running (%s); exiting.\n' "$LOCK_DIR"
+    return 1
+  fi
+  local moved_pid moved_inode restore
+  moved_pid="$(cat "$stale_dir/pid" 2>/dev/null || true)"
+  moved_inode="$(stat -c %i "$stale_dir" 2>/dev/null || stat -f %i "$stale_dir" 2>/dev/null || true)"
+  restore=0
+  if [ -n "$decided_inode" ] && [ -n "$moved_inode" ] && [ "$moved_inode" != "$decided_inode" ]; then
+    restore=1
+  fi
+  if [ -n "$moved_pid" ] && kill -0 "$moved_pid" 2>/dev/null; then
+    restore=1
+  fi
+  if [ -z "$moved_pid" ] && [ "$restore" -eq 0 ]; then
+    local moved_mtime
+    moved_mtime="$(stat -c %Y "$stale_dir" 2>/dev/null || stat -f %m "$stale_dir" 2>/dev/null || echo 0)"
+    if [ "$(( $(date +%s) - moved_mtime ))" -lt 60 ]; then
+      restore=1
+    fi
+  fi
+  if [ "$restore" -eq 1 ]; then
+    if [ ! -e "$LOCK_DIR" ]; then
+      mv "$stale_dir" "$LOCK_DIR" 2>/dev/null || true
+    else
+      rm -rf "$stale_dir"
+    fi
+    printf '[dotfiles-update] Another update acquired the lock first (%s); exiting.\n' "$LOCK_DIR"
     return 1
   fi
   rm -rf "$stale_dir"

@@ -46,11 +46,11 @@ cleanup_flags=(--taps --brews --casks)
 # any other non-zero exit is a genuine failure, not drift.
 cleanup_output=""
 cleanup_status=0
-cleanup_output="$(brew bundle cleanup --file="$BREWFILE" "${cleanup_flags[@]}" </dev/null 2>&1)" || cleanup_status=$?
+cleanup_output="$(HOMEBREW_NO_COLOR=1 NO_COLOR=1 brew bundle cleanup --file="$BREWFILE" "${cleanup_flags[@]}" </dev/null 2>&1)" || cleanup_status=$?
 if [ "$cleanup_status" -ne 0 ]; then
   # shellcheck disable=SC2016
   filtered_output="$(printf '%s\n' "$cleanup_output" | sed '/^Run `brew bundle cleanup --force`/d')"
-  if printf '%s\n' "$filtered_output" | grep -E '^Would (uninstall|untap)( |:)' >/dev/null; then
+  if printf '%s\n' "$filtered_output" | grep -E 'Would (uninstall|untap)( |:)' >/dev/null; then
     printf '\n[chezmoi] Homebrew drift detected (installed outside %s):\n' "$BREWFILE"
     printf '%s\n' "$filtered_output"
     printf 'Add wanted entries to .chezmoitemplates/Brewfile, or prune manually with:\n'

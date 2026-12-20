@@ -17,18 +17,24 @@ elif launchctl print "user/$UID_NUM" >/dev/null 2>&1; then
   DOMAIN="user/$UID_NUM"
 fi
 
-LABEL_LOADED=0
-if [ -n "$DOMAIN" ] && launchctl print "$DOMAIN/$LABEL" >/dev/null 2>&1; then
-  LABEL_LOADED=1
-fi
+# Boot the agent out of every domain it is loaded in. The bootstrap domain
+# preference (gui over user) can differ from the domain a previous bootstrap
+# used (e.g. no console login then, console login now), so checking only the
+# preferred domain can leave a copy loaded in the other one.
+bootout_loaded_label() {
+  local domain
+  for domain in "gui/$UID_NUM" "user/$UID_NUM"; do
+    if launchctl print "$domain/$LABEL" >/dev/null 2>&1; then
+      printf '[chezmoi] Unloading LaunchAgent %s in %s...\n' "$LABEL" "$domain"
+      launchctl bootout "$domain/$LABEL"
+    fi
+  done
+}
 
 if [ "$PROFILE" != "headless" ]; then
   # Switched away from headless: the plist is ignored by chezmoi on this
   # profile, so unload the agent and remove the file ourselves.
-  if [ "$LABEL_LOADED" -eq 1 ]; then
-    printf '[chezmoi] Unloading LaunchAgent %s in %s (profile: %s)...\n' "$LABEL" "$DOMAIN" "$PROFILE"
-    launchctl bootout "$DOMAIN/$LABEL"
-  fi
+  bootout_loaded_label
   if [ -f "$PLIST" ]; then
     printf '[chezmoi] Removing %s (profile: %s)...\n' "$PLIST" "$PROFILE"
     rm -f "$PLIST"
@@ -38,10 +44,7 @@ fi
 
 if [ ! -f "$PLIST" ]; then
   # Headless but the plist is gone: boot out any orphaned loaded agent.
-  if [ "$LABEL_LOADED" -eq 1 ]; then
-    printf '[chezmoi] Unloading orphaned LaunchAgent %s in %s...\n' "$LABEL" "$DOMAIN"
-    launchctl bootout "$DOMAIN/$LABEL"
-  fi
+  bootout_loaded_label
   exit 0
 fi
 
@@ -50,6 +53,6 @@ if [ -z "$DOMAIN" ]; then
   exit 0
 fi
 
+bootout_loaded_label
 printf '[chezmoi] Reloading LaunchAgent %s in %s...\n' "$LABEL" "$DOMAIN"
-launchctl bootout "$DOMAIN" "$PLIST" 2>/dev/null || true
 launchctl bootstrap "$DOMAIN" "$PLIST"
