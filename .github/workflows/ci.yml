@@ -49,7 +49,8 @@ jobs:
             mkdir "$src_copy"
             cp -a "$GITHUB_WORKSPACE"/. "$src_copy"/
             rm -rf "$src_copy/.git" "$src_copy/private_dot_ssh/private_authorized_keys.tmpl"
-            if grep -RInE '(^|[^A-Za-z0-9_])(output|gitHubKeys|onepasswordRead)([^A-Za-z0-9_]|$)' "$src_copy" --include='*.tmpl'; then
+            if grep -RInE '(^|[^A-Za-z0-9_])(output|gitHubKeys|onepasswordRead)([^A-Za-z0-9_]|$)' "$src_copy/.chezmoitemplates" \
+                || grep -RInE '(^|[^A-Za-z0-9_])(output|gitHubKeys|onepasswordRead)([^A-Za-z0-9_]|$)' "$src_copy" --include='*.tmpl'; then
               echo "::error::template execution functions (output/gitHubKeys/onepasswordRead) are not allowed in CI renders" >&2
               exit 1
             fi
