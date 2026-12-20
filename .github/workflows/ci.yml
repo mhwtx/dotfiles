@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tools
+        run: brew install chezmoi shellcheck fish jq
+
+      - name: Render both profiles, lint scripts and configs
+        run: |
+          set -euo pipefail
+          rendered_dir="$(mktemp -d)"
+
+          for profile in interactive headless; do
+            cfg_dir="$(mktemp -d)"
+            cfg="$cfg_dir/chezmoi.toml"
+            printf '[data]\nprofile = "%s"\n' "$profile" > "$cfg"
+            dest="$(mktemp -d)"
+
+            # Renders every target template for this profile and evaluates
+            # .chezmoiignore. Scripts/externals are excluded here: scripts
+            # are lint-rendered below, and the Ghostty icon external would
+            # otherwise need a network download.
+            chezmoi apply --dry-run --exclude scripts,externals \
+              --source "$GITHUB_WORKSPACE" --destination "$dest" --config "$cfg"
+
+            for script in run_*.sh.tmpl dot_local/bin/executable_dotfiles-update.tmpl; do
+              rendered="$rendered_dir/$profile-$(basename "$script")"
+              chezmoi execute-template --source "$GITHUB_WORKSPACE" --config "$cfg" < "$script" > "$rendered"
+              bash -n "$rendered"
+              if grep -q '[^[:space:]]' "$rendered"; then
+                shellcheck "$rendered"
+              fi
+            done
+
+            chezmoi execute-template --source "$GITHUB_WORKSPACE" --config "$cfg" \
+              < private_Library/LaunchAgents/io.willingham.dotfiles-update.plist.tmpl \
+              > "$rendered_dir/plist-$profile.plist"
+            plutil -lint "$rendered_dir/plist-$profile.plist"
+          done
+
+          fish -n dot_config/fish/config.fish \
+            dot_config/fish/conf.d/aliases.fish \
+            dot_config/fish/conf.d/dotfiles-update.fish
+          jq empty .github/renovate.json
+          python3 -c 'import tomllib, pathlib; [tomllib.loads(pathlib.Path(p).read_text()) for p in ["dot_config/mise/config.toml", "dot_grok/config.toml", "dot_config/helix/config.toml", "dot_config/helix/themes/ayu_dark.toml"]]'
