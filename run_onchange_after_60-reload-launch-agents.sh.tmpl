@@ -21,12 +21,33 @@ fi
 # preference (gui over user) can differ from the domain a previous bootstrap
 # used (e.g. no console login then, console login now), so checking only the
 # preferred domain can leave a copy loaded in the other one.
+#
+# Exception: never boot out a domain whose running job is an ancestor of
+# this script (the daily agent executing this very apply). bootout
+# terminates the job, which would kill the apply mid-flight, and with
+# RunAtLoad false the agent would stay unloaded.
 bootout_loaded_label() {
-  local domain
+  local domain job_pid ancestor is_self
   for domain in "gui/$UID_NUM" "user/$UID_NUM"; do
     if launchctl print "$domain/$LABEL" >/dev/null 2>&1; then
+      is_self=0
+      job_pid="$(launchctl print "$domain/$LABEL" 2>/dev/null | awk '/pid = / {print $3; exit}')"
+      if [ -n "$job_pid" ]; then
+        ancestor="$$"
+        while [ -n "$ancestor" ] && [ "$ancestor" -gt 1 ] 2>/dev/null; do
+          if [ "$ancestor" = "$job_pid" ]; then
+            is_self=1
+            break
+          fi
+          ancestor="$(ps -o ppid= -p "$ancestor" 2>/dev/null | tr -d ' ')"
+        done
+      fi
+      if [ "$is_self" = 1 ]; then
+        printf '[chezmoi] %s in %s is running this apply; leaving it loaded.\n' "$LABEL" "$domain"
+        continue
+      fi
       printf '[chezmoi] Unloading LaunchAgent %s in %s...\n' "$LABEL" "$domain"
-      launchctl bootout "$domain/$LABEL"
+      launchctl bootout "$domain/$LABEL" || true
     fi
   done
 }
@@ -54,5 +75,11 @@ if [ -z "$DOMAIN" ]; then
 fi
 
 bootout_loaded_label
+if launchctl print "$DOMAIN/$LABEL" >/dev/null 2>&1; then
+  # Still loaded (this apply is running under the agent): the updated plist
+  # takes effect on next load. Bootstrapping again would fail.
+  printf '[chezmoi] %s already loaded in %s; updated plist applies on next load.\n' "$LABEL" "$DOMAIN"
+  exit 0
+fi
 printf '[chezmoi] Reloading LaunchAgent %s in %s...\n' "$LABEL" "$DOMAIN"
 launchctl bootstrap "$DOMAIN" "$PLIST"
