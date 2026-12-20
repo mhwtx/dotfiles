@@ -13,7 +13,12 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 20
     steps:
+      # persist-credentials: false — the chezmoi renders below execute
+      # template functions from the PR tree, so the checkout must not leave
+      # a token in .git/config for a malicious template to exfiltrate.
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
 
       - name: Install tools
         run: brew install chezmoi shellcheck fish jq
@@ -21,6 +26,8 @@ jobs:
       - name: Render both profiles, lint scripts and configs
         run: |
           set -euo pipefail
+          # Rendering executes template functions; keep tokens out of reach.
+          unset GITHUB_TOKEN GH_TOKEN
           rendered_dir="$(mktemp -d)"
 
           for profile in interactive headless; do
@@ -32,27 +39,33 @@ jobs:
             # Renders every target template for this profile and evaluates
             # .chezmoiignore. Scripts/externals are excluded here: scripts
             # are lint-rendered below, and the Ghostty icon external would
-            # otherwise need a network download. The dry-run uses a copy of
-            # the source without private_authorized_keys.tmpl, whose
-            # gitHubKeys template makes an unauthenticated GitHub API call
-            # that rate-limits (403) from shared runner IPs.
+            # otherwise need a network download. All renders below use a
+            # copy of the source without .git and without
+            # private_authorized_keys.tmpl, whose gitHubKeys template makes
+            # an unauthenticated GitHub API call that rate-limits (403)
+            # from shared runner IPs. Template functions execute at render
+            # time, so reject the command/network/secret functions first.
             src_copy="$(mktemp -d)/src"
             mkdir "$src_copy"
             cp -a "$GITHUB_WORKSPACE"/. "$src_copy"/
             rm -rf "$src_copy/.git" "$src_copy/private_dot_ssh/private_authorized_keys.tmpl"
+            if grep -RInE '(^|[^A-Za-z0-9_])(output|gitHubKeys|onepasswordRead)([^A-Za-z0-9_]|$)' "$src_copy" --include='*.tmpl'; then
+              echo "::error::template execution functions (output/gitHubKeys/onepasswordRead) are not allowed in CI renders" >&2
+              exit 1
+            fi
             chezmoi apply --dry-run --exclude scripts,externals \
               --source "$src_copy" --destination "$dest" --config "$cfg"
 
             for script in run_*.sh.tmpl dot_local/bin/executable_dotfiles-update.tmpl; do
               rendered="$rendered_dir/$profile-$(basename "$script")"
-              chezmoi execute-template --source "$GITHUB_WORKSPACE" --config "$cfg" < "$script" > "$rendered"
+              chezmoi execute-template --source "$src_copy" --config "$cfg" < "$script" > "$rendered"
               bash -n "$rendered"
               if grep -q '[^[:space:]]' "$rendered"; then
                 shellcheck "$rendered"
               fi
             done
 
-            chezmoi execute-template --source "$GITHUB_WORKSPACE" --config "$cfg" \
+            chezmoi execute-template --source "$src_copy" --config "$cfg" \
               < private_Library/LaunchAgents/io.willingham.dotfiles-update.plist.tmpl \
               > "$rendered_dir/plist-$profile.plist"
             plutil -lint "$rendered_dir/plist-$profile.plist"
