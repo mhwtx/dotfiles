@@ -61,6 +61,10 @@ jobs:
           partials = root / ".chezmoitemplates"
           if partials.is_dir():
               files += [p for p in partials.rglob("*") if p.is_file()]
+          for name in (".chezmoiignore", ".chezmoiremove"):
+              special = root / name
+              if special.is_file():
+                  files.append(special)
           bad = False
           for p in files:
               data = p.read_bytes()
