@@ -38,7 +38,7 @@ During bootstrap, the scripts install Xcode Command Line Tools, Homebrew, `gh` a
 
 Run `dotfiles-update` on any machine (pass `--no-brew` to skip Homebrew). It runs `chezmoi update`, prunes old `mise` versions, and upgrades Homebrew.
 
-- On **interactive** Macs, `fish` checks upstream in the background once a day with no startup delay and offers to run `dotfiles-update` when new commits are waiting.
+- In **interactive fish shells** (on any profile), `fish` checks upstream in the background once a day with no startup delay and offers to run `dotfiles-update` when new commits are waiting.
 - On **headless** Macs, a `launchd` agent runs `dotfiles-update` daily at 4:00 AM and logs to `~/Library/Logs/dotfiles-update.log`.
 
 To check for or clean up Homebrew packages installed outside the Brewfile:
