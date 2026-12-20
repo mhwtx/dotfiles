@@ -13,7 +13,7 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Install tools
         run: brew install chezmoi shellcheck fish jq
@@ -32,9 +32,16 @@ jobs:
             # Renders every target template for this profile and evaluates
             # .chezmoiignore. Scripts/externals are excluded here: scripts
             # are lint-rendered below, and the Ghostty icon external would
-            # otherwise need a network download.
+            # otherwise need a network download. The dry-run uses a copy of
+            # the source without private_authorized_keys.tmpl, whose
+            # gitHubKeys template makes an unauthenticated GitHub API call
+            # that rate-limits (403) from shared runner IPs.
+            src_copy="$(mktemp -d)/src"
+            mkdir "$src_copy"
+            cp -a "$GITHUB_WORKSPACE"/. "$src_copy"/
+            rm -rf "$src_copy/.git" "$src_copy/private_dot_ssh/private_authorized_keys.tmpl"
             chezmoi apply --dry-run --exclude scripts,externals \
-              --source "$GITHUB_WORKSPACE" --destination "$dest" --config "$cfg"
+              --source "$src_copy" --destination "$dest" --config "$cfg"
 
             for script in run_*.sh.tmpl dot_local/bin/executable_dotfiles-update.tmpl; do
               rendered="$rendered_dir/$profile-$(basename "$script")"
