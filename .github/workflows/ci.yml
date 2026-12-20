@@ -49,11 +49,29 @@ jobs:
             mkdir "$src_copy"
             cp -a "$GITHUB_WORKSPACE"/. "$src_copy"/
             rm -rf "$src_copy/.git" "$src_copy/private_dot_ssh/private_authorized_keys.tmpl"
-            if grep -RInE '(^|[^A-Za-z0-9_])(output|gitHubKeys|onepasswordRead)([^A-Za-z0-9_]|$)' "$src_copy/.chezmoitemplates" \
-                || grep -RInE '(^|[^A-Za-z0-9_])(output|gitHubKeys|onepasswordRead)([^A-Za-z0-9_]|$)' "$src_copy" --include='*.tmpl'; then
-              echo "::error::template execution functions (output/gitHubKeys/onepasswordRead) are not allowed in CI renders" >&2
-              exit 1
-            fi
+            # NUL-safe byte scan (grep -I would skip NUL-prefixed files as
+            # binary and fail open): reject non-text templates outright and
+            # any command/network/secret template function, in *.tmpl files
+            # and in extensionless .chezmoitemplates partials alike.
+            python3 -c '
+          import pathlib, re, sys
+          root = pathlib.Path(sys.argv[1])
+          pat = re.compile(rb"(?<![A-Za-z0-9_])(output|gitHubKeys|onepasswordRead)(?![A-Za-z0-9_])")
+          files = [p for p in root.rglob("*.tmpl") if p.is_file()]
+          partials = root / ".chezmoitemplates"
+          if partials.is_dir():
+              files += [p for p in partials.rglob("*") if p.is_file()]
+          bad = False
+          for p in files:
+              data = p.read_bytes()
+              if b"\x00" in data:
+                  print(f"::error::{p}: non-text template (NUL byte) refused", file=sys.stderr)
+                  bad = True
+              elif pat.search(data):
+                  print(f"::error::{p}: forbidden template function (output/gitHubKeys/onepasswordRead)", file=sys.stderr)
+                  bad = True
+          sys.exit(1 if bad else 0)
+            ' "$src_copy"
             chezmoi apply --dry-run --exclude scripts,externals \
               --source "$src_copy" --destination "$dest" --config "$cfg"
 
