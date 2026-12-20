@@ -3,19 +3,9 @@
 
 set -euo pipefail
 
-for candidate in /opt/homebrew/bin/brew /usr/local/bin/brew; do
-  if [ -x "$candidate" ]; then
-    eval "$("$candidate" shellenv)"
-    break
-  fi
-done
+{{ template "brew-shellenv" . -}}
 
-FISH_BIN=""
-if command -v brew >/dev/null 2>&1 && [ -x "$(brew --prefix)/bin/fish" ]; then
-  FISH_BIN="$(brew --prefix)/bin/fish"
-elif command -v fish >/dev/null 2>&1; then
-  FISH_BIN="$(command -v fish)"
-fi
+{{ template "fish-bin" . -}}
 
 if [ -z "$FISH_BIN" ]; then
   printf '[chezmoi] fish not found; aborting fisher plugin sync.\n' >&2

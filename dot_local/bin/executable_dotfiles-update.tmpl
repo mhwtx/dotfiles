@@ -1,0 +1,118 @@
+#!/usr/bin/env bash
+# Sync dotfiles (chezmoi), mise tools, and Homebrew packages.
+# Usage: dotfiles-update [--no-brew]
+
+set -euo pipefail
+
+RUN_BREW=1
+for arg in "$@"; do
+  case "$arg" in
+    --no-brew) RUN_BREW=0 ;;
+    -h|--help)
+      printf 'Usage: dotfiles-update [--no-brew]\n'
+      exit 0
+      ;;
+    *)
+      printf 'Unknown option: %s\n' "$arg" >&2
+      exit 1
+      ;;
+  esac
+done
+
+{{ template "brew-shellenv" . -}}
+export PATH="$HOME/.local/bin:$PATH"
+{{ template "mise-shims" . -}}
+
+LOCK_DIR="/tmp/dotfiles-update-${USER:-$(id -un)}.lock"
+LOCK_PID_FILE="$LOCK_DIR/pid"
+
+cleanup_lock() {
+  if [ "$(cat "$LOCK_PID_FILE" 2>/dev/null || true)" = "$$" ]; then
+    rm -rf "$LOCK_DIR"
+  fi
+}
+
+acquire_lock() {
+  if mkdir "$LOCK_DIR" 2>/dev/null; then
+    printf '%s\n' "$$" >"$LOCK_PID_FILE"
+    return 0
+  fi
+  local lock_pid
+  lock_pid="$(cat "$LOCK_PID_FILE" 2>/dev/null || true)"
+  if [ -n "$lock_pid" ] && kill -0 "$lock_pid" 2>/dev/null; then
+    printf '[dotfiles-update] Another update is already running (pid %s, %s); exiting.\n' "$lock_pid" "$LOCK_DIR"
+    return 1
+  fi
+  if [ -z "$lock_pid" ]; then
+    # No pid file yet: the holder may be between mkdir and writing it.
+    # Only reclaim a pid-less lock once it is old (holder died in window).
+    local now lock_mtime
+    now="$(date +%s)"
+    lock_mtime="$(stat -f %m "$LOCK_DIR" 2>/dev/null || stat -c %Y "$LOCK_DIR" 2>/dev/null || echo "$now")"
+    if [ "$((now - lock_mtime))" -lt 60 ]; then
+      printf '[dotfiles-update] Another update is starting (%s); exiting.\n' "$LOCK_DIR"
+      return 1
+    fi
+  fi
+  # Stale lock (dead pid, or pid-less and old): reclaim atomically. Only
+  # one contender can move the lock dir aside; the rest see it vanish.
+  local stale_dir="$LOCK_DIR.stale.$$"
+  if ! mv "$LOCK_DIR" "$stale_dir" 2>/dev/null; then
+    printf '[dotfiles-update] Another update is already running (%s); exiting.\n' "$LOCK_DIR"
+    return 1
+  fi
+  rm -rf "$stale_dir"
+  if ! mkdir "$LOCK_DIR" 2>/dev/null; then
+    printf '[dotfiles-update] Another update won the lock race (%s); exiting.\n' "$LOCK_DIR"
+    return 1
+  fi
+  printf '%s\n' "$$" >"$LOCK_PID_FILE"
+  printf '[dotfiles-update] Reclaimed stale lock from pid %s (%s).\n' "${lock_pid:-unknown}" "$LOCK_DIR"
+}
+
+if ! acquire_lock; then
+  exit 0
+fi
+trap cleanup_lock EXIT
+
+log() {
+  printf '[dotfiles-update %s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*"
+}
+
+log "Starting update..."
+
+if command -v chezmoi >/dev/null 2>&1; then
+  log "Running chezmoi update..."
+  # Pull first without applying: ~/.grok/config.toml is a plain managed file,
+  # but grok writes runtime keys into it, so a normal apply prompts (and fails
+  # with no TTY under launchd) once it has changed since chezmoi last wrote it.
+  # Force-apply just that file, then apply everything else.
+  chezmoi update --keep-going --apply=false
+  mkdir -p "$HOME/.grok"
+  chezmoi apply --force "$HOME/.grok/config.toml"
+  chezmoi apply --keep-going
+else
+  log "ERROR: chezmoi not found in PATH; aborting update." >&2
+  exit 1
+fi
+
+if command -v mise >/dev/null 2>&1; then
+  # Pinned tools stay put; only tools set to "latest" move forward here.
+  log "Upgrading mise tools tracking latest..."
+  mise upgrade --yes
+  log "Pruning superseded mise tool versions..."
+  mise prune --yes
+else
+  log "Warning: mise not found in PATH; skipping mise upgrade/prune."
+fi
+
+if [ "$RUN_BREW" -eq 1 ] && command -v brew >/dev/null 2>&1; then
+  log "Updating Homebrew formulae and casks..."
+  brew update
+  # --greedy: also upgrade auto_updates casks (e.g. grok-bot, mole-app), which
+  # plain `brew upgrade` skips; they otherwise stay outdated forever on headless
+  # Macs and make `brew bundle check` fail. Formulae (e.g. mise) upgrade either way.
+  brew upgrade --greedy
+fi
+
+log "Done."

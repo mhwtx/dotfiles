@@ -4,30 +4,16 @@
 
 set -euo pipefail
 
-for candidate in /opt/homebrew/bin/brew /usr/local/bin/brew; do
-  if [ -x "$candidate" ]; then
-    eval "$("$candidate" shellenv)"
-    break
-  fi
-done
+{{ template "brew-shellenv" . -}}
 export PATH="$HOME/.local/bin:$PATH"
-if command -v mise >/dev/null 2>&1; then
-  eval "$(mise activate bash --shims)"
-fi
+{{ template "mise-shims" . -}}
 
 if ! command -v op >/dev/null 2>&1; then
   printf '[chezmoi] 1Password CLI (op) not installed; skipping setup.\n'
   exit 0
 fi
 
-op_is_configured() {
-  if [ -n "${OP_SERVICE_ACCOUNT_TOKEN:-}" ]; then
-    return 0
-  fi
-  local accounts
-  accounts="$(op account list --format=json 2>/dev/null || true)"
-  [ -n "$accounts" ] && [ "$accounts" != "[]" ] && [ "$accounts" != "null" ]
-}
+{{ template "op-is-configured" . -}}
 
 if op_is_configured; then
   exit 0
