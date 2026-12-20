@@ -1,0 +1,16 @@
+[models]
+default = "gemini-helium"
+default_reasoning_effort = "xhigh"
+
+[subagents.models]
+general-purpose = "muse-ember-1.1"
+
+[model."muse-ember-1.1"]
+reasoning_efforts = [{ value = "max", default = true }]
+
+[ui]
+compact_mode = false
+turn_token_count = true
+show_timeline = true
+theme = "terminal"
+auto_dark_theme = "terminal"
