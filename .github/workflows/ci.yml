@@ -5,17 +5,55 @@ on:
   push:
     branches: [master]
 
-permissions:
-  contents: read
+# Public repo; checkout uses persist-credentials: false, so no token is
+# needed at all. (Also required: the render job must never see a token.)
+permissions: {}
 
 jobs:
-  verify:
+  lint:
+    # Static checks only, on PRs and master pushes. Zero chezmoi execution:
+    # template functions run arbitrary commands at render time, so PR code
+    # is never rendered in this workflow. Plain (non-.tmpl) files only;
+    # rendered counterparts are validated by the render job on master.
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Install tools
+        run: brew install shellcheck fish jq
+
+      - name: Static checks
+        run: |
+          set -euo pipefail
+
+          jq empty .github/renovate.json
+
+          find . -name '*.toml' ! -name '*.tmpl' -not -path './.git/*' -print0 \
+            | xargs -0 python3 -c 'import tomllib, pathlib, sys; [tomllib.loads(pathlib.Path(p).read_text()) for p in sys.argv[1:]]'
+
+          while IFS= read -r -d '' f; do
+            bash -n "$f"
+            shellcheck "$f"
+          done < <(find . -path ./.git -prune -o -type f \( -name '*.sh' -o -name 'executable_*' \) ! -name '*.tmpl' -print0)
+
+          while IFS= read -r -d '' f; do
+            fish -n "$f"
+          done < <(find . -path ./.git -prune -o -type f -name '*.fish' ! -name '*.tmpl' -print0)
+
+          while IFS= read -r -d '' f; do
+            plutil -lint "$f"
+          done < <(find . -path ./.git -prune -o -type f -name '*.plist' ! -name '*.tmpl' -print0)
+
+          ruby -ryaml -e 'YAML.load_file(".github/workflows/ci.yml")'
+
+  render:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
     runs-on: macos-latest
     timeout-minutes: 20
     steps:
-      # persist-credentials: false — the chezmoi renders below execute
-      # template functions from the PR tree, so the checkout must not leave
-      # a token in .git/config for a malicious template to exfiltrate.
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
@@ -23,12 +61,19 @@ jobs:
       - name: Install tools
         run: brew install chezmoi shellcheck fish jq
 
-      - name: Render both profiles, lint scripts and configs
+      - name: Render both profiles and validate outputs
         run: |
           set -euo pipefail
-          # Rendering executes template functions; keep tokens out of reach.
           unset GITHUB_TOKEN GH_TOKEN
           rendered_dir="$(mktemp -d)"
+
+          # Copy without .git, and without private_authorized_keys.tmpl
+          # whose gitHubKeys template makes an unauthenticated GitHub API
+          # call that rate-limits (403) from shared runner IPs.
+          src_copy="$(mktemp -d)/src"
+          mkdir "$src_copy"
+          cp -a "$GITHUB_WORKSPACE"/. "$src_copy"/
+          rm -rf "$src_copy/.git" "$src_copy/private_dot_ssh/private_authorized_keys.tmpl"
 
           for profile in interactive headless; do
             cfg_dir="$(mktemp -d)"
@@ -36,48 +81,17 @@ jobs:
             printf '[data]\nprofile = "%s"\n' "$profile" > "$cfg"
             dest="$(mktemp -d)"
 
-            # Renders every target template for this profile and evaluates
-            # .chezmoiignore. Scripts/externals are excluded here: scripts
-            # are lint-rendered below, and the Ghostty icon external would
-            # otherwise need a network download. All renders below use a
-            # copy of the source without .git and without
-            # private_authorized_keys.tmpl, whose gitHubKeys template makes
-            # an unauthenticated GitHub API call that rate-limits (403)
-            # from shared runner IPs. Template functions execute at render
-            # time, so reject the command/network/secret functions first.
-            src_copy="$(mktemp -d)/src"
-            mkdir "$src_copy"
-            cp -a "$GITHUB_WORKSPACE"/. "$src_copy"/
-            rm -rf "$src_copy/.git" "$src_copy/private_dot_ssh/private_authorized_keys.tmpl"
-            # NUL-safe byte scan (grep -I would skip NUL-prefixed files as
-            # binary and fail open): reject non-text templates outright and
-            # any command/network/secret template function, in *.tmpl files
-            # and in extensionless .chezmoitemplates partials alike.
-            python3 -c '
-          import pathlib, re, sys
-          root = pathlib.Path(sys.argv[1])
-          pat = re.compile(rb"(?<![A-Za-z0-9_])(output|gitHubKeys|onepasswordRead)(?![A-Za-z0-9_])")
-          files = [p for p in root.rglob("*.tmpl") if p.is_file()]
-          partials = root / ".chezmoitemplates"
-          if partials.is_dir():
-              files += [p for p in partials.rglob("*") if p.is_file()]
-          for name in (".chezmoiignore", ".chezmoiremove"):
-              special = root / name
-              if special.is_file():
-                  files.append(special)
-          bad = False
-          for p in files:
-              data = p.read_bytes()
-              if b"\x00" in data:
-                  print(f"::error::{p}: non-text template (NUL byte) refused", file=sys.stderr)
-                  bad = True
-              elif pat.search(data):
-                  print(f"::error::{p}: forbidden template function (output/gitHubKeys/onepasswordRead)", file=sys.stderr)
-                  bad = True
-          sys.exit(1 if bad else 0)
-            ' "$src_copy"
-            chezmoi apply --dry-run --exclude scripts,externals \
+            HOME="$dest" chezmoi apply --exclude scripts,externals \
               --source "$src_copy" --destination "$dest" --config "$cfg"
+
+            # Profile gating: the daily-update LaunchAgent plist must exist
+            # only on headless (it is .chezmoiignore'd on interactive).
+            plist_path="$dest/Library/LaunchAgents/io.willingham.dotfiles-update.plist"
+            if [ "$profile" = headless ]; then
+              test -f "$plist_path"
+            else
+              test ! -e "$plist_path"
+            fi
 
             for script in run_*.sh.tmpl dot_local/bin/executable_dotfiles-update.tmpl; do
               rendered="$rendered_dir/$profile-$(basename "$script")"
@@ -92,10 +106,13 @@ jobs:
               < private_Library/LaunchAgents/io.willingham.dotfiles-update.plist.tmpl \
               > "$rendered_dir/plist-$profile.plist"
             plutil -lint "$rendered_dir/plist-$profile.plist"
-          done
 
-          fish -n dot_config/fish/config.fish \
-            dot_config/fish/conf.d/aliases.fish \
-            dot_config/fish/conf.d/dotfiles-update.fish
-          jq empty .github/renovate.json
-          python3 -c 'import tomllib, pathlib; [tomllib.loads(pathlib.Path(p).read_text()) for p in ["dot_config/mise/config.toml", "dot_grok/config.toml", "dot_config/helix/config.toml", "dot_config/helix/themes/ayu_dark.toml"]]'
+            fish -n "$src_copy/dot_config/fish/config.fish" \
+              "$src_copy/dot_config/fish/conf.d/aliases.fish" \
+              "$src_copy/dot_config/fish/conf.d/dotfiles-update.fish"
+
+            for toml in dot_config/mise/config.toml dot_config/helix/config.toml dot_config/helix/themes/ayu_dark.toml dot_grok/config.toml .chezmoiexternal.toml; do
+              chezmoi execute-template --source "$src_copy" --config "$cfg" < "$src_copy/$toml" \
+                | python3 -c 'import tomllib, sys; tomllib.loads(sys.stdin.read())'
+            done
+          done
