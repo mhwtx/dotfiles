@@ -1,14 +1,13 @@
-{{- $profile := dig "profile" "interactive" . -}}
-{{- if eq $profile "headless" -}}
 #!/usr/bin/env bash
+{{- $profile := dig "profile" "interactive" . }}
+# profile: {{ $profile }}
 # plist sha256: {{ include "private_Library/LaunchAgents/io.willingham.dotfiles-update.plist.tmpl" | sha256sum }}
 
 set -euo pipefail
 
+PROFILE="{{ $profile }}"
 PLIST="$HOME/Library/LaunchAgents/io.willingham.dotfiles-update.plist"
-if [ ! -f "$PLIST" ]; then
-  exit 0
-fi
+LABEL="io.willingham.dotfiles-update"
 
 UID_NUM="$(id -u)"
 DOMAIN=""
@@ -16,12 +15,41 @@ if launchctl print "gui/$UID_NUM" >/dev/null 2>&1; then
   DOMAIN="gui/$UID_NUM"
 elif launchctl print "user/$UID_NUM" >/dev/null 2>&1; then
   DOMAIN="user/$UID_NUM"
-else
+fi
+
+LABEL_LOADED=0
+if [ -n "$DOMAIN" ] && launchctl print "$DOMAIN/$LABEL" >/dev/null 2>&1; then
+  LABEL_LOADED=1
+fi
+
+if [ "$PROFILE" != "headless" ]; then
+  # Switched away from headless: the plist is ignored by chezmoi on this
+  # profile, so unload the agent and remove the file ourselves.
+  if [ "$LABEL_LOADED" -eq 1 ]; then
+    printf '[chezmoi] Unloading LaunchAgent %s in %s (profile: %s)...\n' "$LABEL" "$DOMAIN" "$PROFILE"
+    launchctl bootout "$DOMAIN/$LABEL"
+  fi
+  if [ -f "$PLIST" ]; then
+    printf '[chezmoi] Removing %s (profile: %s)...\n' "$PLIST" "$PROFILE"
+    rm -f "$PLIST"
+  fi
+  exit 0
+fi
+
+if [ ! -f "$PLIST" ]; then
+  # Headless but the plist is gone: boot out any orphaned loaded agent.
+  if [ "$LABEL_LOADED" -eq 1 ]; then
+    printf '[chezmoi] Unloading orphaned LaunchAgent %s in %s...\n' "$LABEL" "$DOMAIN"
+    launchctl bootout "$DOMAIN/$LABEL"
+  fi
+  exit 0
+fi
+
+if [ -z "$DOMAIN" ]; then
   printf '[chezmoi] No active launchctl domain found; agent will load on next login.\n'
   exit 0
 fi
 
-printf '[chezmoi] Reloading LaunchAgent %s in %s...\n' "io.willingham.dotfiles-update" "$DOMAIN"
+printf '[chezmoi] Reloading LaunchAgent %s in %s...\n' "$LABEL" "$DOMAIN"
 launchctl bootout "$DOMAIN" "$PLIST" 2>/dev/null || true
 launchctl bootstrap "$DOMAIN" "$PLIST"
-{{- end }}
