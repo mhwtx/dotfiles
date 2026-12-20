@@ -45,7 +45,14 @@ log "Starting update..."
 
 if command -v chezmoi >/dev/null 2>&1; then
   log "Running chezmoi update..."
-  chezmoi update --keep-going
+  # Pull first without applying: ~/.grok/config.toml is a plain managed file,
+  # but grok writes runtime keys into it, so a normal apply prompts (and fails
+  # with no TTY under launchd) once it has changed since chezmoi last wrote it.
+  # Force-apply just that file, then apply everything else.
+  chezmoi update --keep-going --apply=false
+  mkdir -p "$HOME/.grok"
+  chezmoi apply --force "$HOME/.grok/config.toml"
+  chezmoi apply --keep-going
 fi
 
 if command -v mise >/dev/null 2>&1; then
