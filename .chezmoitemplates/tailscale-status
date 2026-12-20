@@ -1,0 +1,14 @@
+read_ts_status() {
+  local json
+  json="$("$TS_BIN" status --json 2>/dev/null || true)"
+  if [ -z "$json" ]; then
+    return 1
+  fi
+  if command -v jq >/dev/null 2>&1; then
+    IFS=$'\t' read -r ts_state ts_tailnet <<<"$(printf '%s\n' "$json" | jq -r '[.BackendState // "", .CurrentTailnet.Name // ""] | @tsv')"
+  else
+    ts_state=""
+    ts_tailnet=""
+  fi
+  [ -n "$ts_state" ]
+}

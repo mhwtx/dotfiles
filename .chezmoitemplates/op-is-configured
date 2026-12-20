@@ -1,0 +1,8 @@
+op_is_configured() {
+  if [ -n "${OP_SERVICE_ACCOUNT_TOKEN:-}" ]; then
+    return 0
+  fi
+  local accounts
+  accounts="$(op account list --format=json 2>/dev/null || true)"
+  [ -n "$accounts" ] && [ "$accounts" != "[]" ] && [ "$accounts" != "null" ]
+}

@@ -4,43 +4,18 @@ set -euo pipefail
 
 EXPECTED_TAILNET="willingham.io"
 
-for candidate in /opt/homebrew/bin/brew /usr/local/bin/brew; do
-  if [ -x "$candidate" ]; then
-    eval "$("$candidate" shellenv)"
-    break
-  fi
-done
+{{ template "brew-shellenv" . -}}
 export PATH="$HOME/.local/bin:$PATH"
-if command -v mise >/dev/null 2>&1; then
-  eval "$(mise activate bash --shims)"
-fi
+{{ template "mise-shims" . -}}
 
-TS_BIN=""
-if command -v tailscale >/dev/null 2>&1; then
-  TS_BIN="$(command -v tailscale)"
-elif [ -x /Applications/Tailscale.app/Contents/MacOS/Tailscale ]; then
-  TS_BIN="/Applications/Tailscale.app/Contents/MacOS/Tailscale"
-fi
+{{ template "tailscale-bin" . -}}
 
 if [ -z "$TS_BIN" ]; then
   printf '[chezmoi] Tailscale CLI not found; skipping tailnet setup.\n'
   exit 0
 fi
 
-read_ts_status() {
-  local json
-  json="$("$TS_BIN" status --json 2>/dev/null || true)"
-  if [ -z "$json" ]; then
-    return 1
-  fi
-  if command -v jq >/dev/null 2>&1; then
-    IFS=$'\t' read -r ts_state ts_tailnet <<<"$(printf '%s\n' "$json" | jq -r '[.BackendState // "", .CurrentTailnet.Name // ""] | @tsv')"
-  else
-    ts_state=""
-    ts_tailnet=""
-  fi
-  [ -n "$ts_state" ]
-}
+{{ template "tailscale-status" . -}}
 
 ts_state=""
 ts_tailnet=""
@@ -83,7 +58,7 @@ printf '\n[chezmoi] Tailscale is not logged into %s (state: %s, tailnet: %s).\n'
   "$EXPECTED_TAILNET" "${ts_state:-unavailable}" "${ts_tailnet:-none}"
 printf '  [y] Log in now with a QR code in the terminal ("tailscale up --qr")\n'
 printf '  [s] Skip for now (default)\n'
-read -r -p 'Choose [y/S]: ' choice
+read -r -p 'Choose [y/S]: ' choice || true
 case "${choice:-s}" in
   y|Y)
     if ! "$TS_BIN" up --qr; then

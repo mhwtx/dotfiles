@@ -2,12 +2,7 @@
 
 set -euo pipefail
 
-for candidate in /opt/homebrew/bin/brew /usr/local/bin/brew; do
-  if [ -x "$candidate" ]; then
-    eval "$("$candidate" shellenv)"
-    break
-  fi
-done
+{{ template "brew-shellenv" . -}}
 
 if ! command -v orbctl >/dev/null 2>&1; then
   printf '[chezmoi] orbctl not found; skipping OrbStack configuration.\n'
@@ -27,7 +22,9 @@ set_orb_config() {
 
 # Enforce shared OrbStack settings (leave hardware-specific cpu/memory_mib untouched).
 set_orb_config app.start_at_login true
+{{- if eq .chezmoi.arch "arm64" }}
 set_orb_config rosetta true
+{{- end }}
 set_orb_config docker.expose_ports_to_lan false
 set_orb_config machines.expose_ports_to_lan false
 set_orb_config k8s.enable false

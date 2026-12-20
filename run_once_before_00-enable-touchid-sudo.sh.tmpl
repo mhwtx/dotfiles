@@ -16,13 +16,21 @@ if [ ! -f /etc/pam.d/sudo_local.template ] && [ ! -f "$SUDO_LOCAL" ]; then
 fi
 
 printf '[chezmoi] Enabling Touch ID for sudo (%s)...\n' "$SUDO_LOCAL"
-if [ -f "$SUDO_LOCAL" ]; then
-  printf 'auth       sufficient     pam_tid.so\n' | sudo tee -a "$SUDO_LOCAL" >/dev/null
-else
-  sudo tee "$SUDO_LOCAL" >/dev/null <<'EOF'
-# sudo_local: local config file which survives system update and is included for sudo
-auth       sufficient     pam_tid.so
-EOF
+CREATED=0
+if [ ! -f "$SUDO_LOCAL" ]; then
+  sudo cp /etc/pam.d/sudo_local.template "$SUDO_LOCAL"
+  CREATED=1
+fi
+{
+  if [ -s "$SUDO_LOCAL" ] && [ -n "$(tail -c 1 "$SUDO_LOCAL" 2>/dev/null)" ]; then
+    printf '\n'
+  fi
+  printf 'auth       sufficient     pam_tid.so\n'
+} | sudo tee -a "$SUDO_LOCAL" >/dev/null
+if [ "$CREATED" -eq 1 ]; then
   sudo chmod 0444 "$SUDO_LOCAL"
 fi
+{{- else -}}
+#!/usr/bin/env bash
+# Headless profile: Touch ID for sudo is not configured.
 {{- end }}

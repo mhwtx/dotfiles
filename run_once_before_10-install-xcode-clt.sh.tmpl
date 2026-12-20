@@ -23,7 +23,8 @@ clt_label="$(
     | awk -F'*' '/^ *\*/ {print $2}' \
     | sed -e 's/^ *Label: //' -e 's/^ *//' \
     | sort -V \
-    | tail -n 1
+    | tail -n 1 \
+    || true
 )"
 
 if [ -z "$clt_label" ]; then

@@ -3,12 +3,7 @@
 
 set -euo pipefail
 
-for candidate in /opt/homebrew/bin/brew /usr/local/bin/brew; do
-  if [ -x "$candidate" ]; then
-    eval "$("$candidate" shellenv)"
-    break
-  fi
-done
+{{ template "brew-shellenv" . -}}
 export PATH="$HOME/.local/bin:$PATH"
 
 if ! command -v mise >/dev/null 2>&1; then
