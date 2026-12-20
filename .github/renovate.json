@@ -13,7 +13,19 @@
   },
   "packageRules": [
     {
-      "description": "Group cluster and infra tool minor/patch updates weekly with automerge",
+      "description": "Group everyday mise CLI and runtime minor/patch updates with automerge",
+      "matchManagers": [
+        "mise"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "groupName": "mise tools (minor & patch)",
+      "automerge": true
+    },
+    {
+      "description": "Group cluster and infra tool minor/patch updates weekly with automerge (must follow the generic rule above so it overrides groupName/schedule)",
       "matchManagers": [
         "mise"
       ],
@@ -40,20 +52,6 @@
       "schedule": [
         "before 6am on monday"
       ],
-      "minimumReleaseAge": "2 days",
-      "automerge": true
-    },
-    {
-      "description": "Group everyday mise CLI and runtime minor/patch updates with automerge",
-      "matchManagers": [
-        "mise"
-      ],
-      "matchUpdateTypes": [
-        "minor",
-        "patch"
-      ],
-      "groupName": "mise tools (minor & patch)",
-      "minimumReleaseAge": "2 days",
       "automerge": true
     },
     {
@@ -64,7 +62,6 @@
       "matchUpdateTypes": [
         "major"
       ],
-      "minimumReleaseAge": "2 days",
       "automerge": false
     }
   ]

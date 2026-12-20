@@ -17,7 +17,7 @@ elif command -v fish >/dev/null 2>&1; then
 fi
 
 if [ -z "$FISH_BIN" ]; then
-  printf '[chezmoi] fish not found; skipping login shell setup.\n' >&2
+  printf '[chezmoi] fish not found; aborting login shell setup.\n' >&2
   exit 1
 fi
 
@@ -26,9 +26,10 @@ if ! grep -qxF "$FISH_BIN" /etc/shells; then
   printf '%s\n' "$FISH_BIN" | sudo tee -a /etc/shells >/dev/null
 fi
 
-CURRENT_SHELL="$(dscl . -read "/Users/$USER" UserShell | awk '{print $2}')"
+CURRENT_USER="${USER:-$(id -un)}"
+CURRENT_SHELL="$(dscl . -read "/Users/$CURRENT_USER" UserShell | awk '{print $2}')"
 
 if [ "$CURRENT_SHELL" != "$FISH_BIN" ]; then
   printf '[chezmoi] Setting login shell to %s (was %s)...\n' "$FISH_BIN" "$CURRENT_SHELL"
-  sudo chsh -s "$FISH_BIN" "$USER"
+  sudo chsh -s "$FISH_BIN" "$CURRENT_USER"
 fi

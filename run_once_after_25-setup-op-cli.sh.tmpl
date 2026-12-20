@@ -43,7 +43,7 @@ printf '\n[chezmoi] 1Password CLI (op) is not configured yet.\n'
 {{- if eq $profile "headless" }}
 printf '  [m] Add account manually via CLI ("op account add")\n'
 printf '  [s] Skip for now — or set OP_SERVICE_ACCOUNT_TOKEN later (default)\n'
-read -r -p 'Choose [m/S]: ' choice
+read -r -p 'Choose [m/S]: ' choice || true
 case "${choice:-s}" in
   m|M)
     op account add --email michael@willingham.io || printf '[chezmoi] Warning: op account add did not complete; continuing.\n' >&2
@@ -56,13 +56,13 @@ esac
 printf '  [a] Open 1Password app (QR sign-in from iPhone -> Settings -> Developer -> enable CLI & SSH Agent)\n'
 printf '  [m] Add account manually via CLI ("op account add")\n'
 printf '  [s] Skip for now (default)\n'
-read -r -p 'Choose [a/m/S]: ' choice
+read -r -p 'Choose [a/m/S]: ' choice || true
 case "${choice:-s}" in
   a|A)
     if [ -d /Applications/1Password.app ]; then
       open -a 1Password
     fi
-    read -r -p 'Press Enter once 1Password CLI integration is enabled (or to continue)... ' _
+    read -r -p 'Press Enter once 1Password CLI integration is enabled (or to continue)... ' _ || true
     if op_is_configured; then
       printf '[chezmoi] 1Password CLI is connected.\n'
     else

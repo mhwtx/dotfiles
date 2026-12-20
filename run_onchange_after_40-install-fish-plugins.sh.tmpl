@@ -18,12 +18,12 @@ elif command -v fish >/dev/null 2>&1; then
 fi
 
 if [ -z "$FISH_BIN" ]; then
-  printf '[chezmoi] fish not found; skipping fisher plugin sync.\n' >&2
+  printf '[chezmoi] fish not found; aborting fisher plugin sync.\n' >&2
   exit 1
 fi
 
 if ! "$FISH_BIN" -c 'functions -q fisher' </dev/null >/dev/null 2>&1; then
-  printf '[chezmoi] fisher not found in fish; skipping plugin sync.\n' >&2
+  printf '[chezmoi] fisher not found in fish; aborting plugin sync.\n' >&2
   exit 1
 fi
 

@@ -83,7 +83,7 @@ printf '\n[chezmoi] Tailscale is not logged into %s (state: %s, tailnet: %s).\n'
   "$EXPECTED_TAILNET" "${ts_state:-unavailable}" "${ts_tailnet:-none}"
 printf '  [y] Log in now with a QR code in the terminal ("tailscale up --qr")\n'
 printf '  [s] Skip for now (default)\n'
-read -r -p 'Choose [y/S]: ' choice
+read -r -p 'Choose [y/S]: ' choice || true
 case "${choice:-s}" in
   y|Y)
     if ! "$TS_BIN" up --qr; then

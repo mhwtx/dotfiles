@@ -41,14 +41,23 @@ cleanup_flags=(--taps --brews --casks)
 
 # Check for installed taps, formulae, or casks not declared in Brewfile.
 # Redirect stdin from /dev/null so Homebrew never prompts or uninstalls anything.
+# `brew bundle cleanup` (no --force) exits 1 exactly when it prints
+# "Would uninstall …:" / "Would untap:" headings for pending removals;
+# any other non-zero exit is a genuine failure, not drift.
 cleanup_output=""
-if ! cleanup_output="$(brew bundle cleanup --file="$BREWFILE" "${cleanup_flags[@]}" </dev/null 2>&1)"; then
+cleanup_status=0
+cleanup_output="$(brew bundle cleanup --file="$BREWFILE" "${cleanup_flags[@]}" </dev/null 2>&1)" || cleanup_status=$?
+if [ "$cleanup_status" -ne 0 ]; then
   # shellcheck disable=SC2016
   filtered_output="$(printf '%s\n' "$cleanup_output" | sed '/^Run `brew bundle cleanup --force`/d')"
-  if [ -n "$filtered_output" ]; then
+  if printf '%s\n' "$filtered_output" | grep -E '^Would (uninstall|untap)( |:)' >/dev/null; then
     printf '\n[chezmoi] Homebrew drift detected (installed outside %s):\n' "$BREWFILE"
     printf '%s\n' "$filtered_output"
     printf 'Add wanted entries to .chezmoitemplates/Brewfile, or prune manually with:\n'
     printf '  brew bundle cleanup --file=%s %s --force\n' "$BREWFILE" "${cleanup_flags[*]}"
+  else
+    printf '\n[chezmoi] Homebrew cleanup check failed (exit %s):\n' "$cleanup_status" >&2
+    printf '%s\n' "$cleanup_output" >&2
+    exit 1
   fi
 fi
