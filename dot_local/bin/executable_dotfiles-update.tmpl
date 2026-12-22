@@ -19,6 +19,12 @@ for arg in "$@"; do
   esac
 done
 
+# Hooks run by chezmoi apply below inherit this; the 20- mise hook must not
+# touch Homebrew when the caller opted out with --no-brew.
+if [ "$RUN_BREW" -eq 0 ]; then
+  export DOTFILES_NO_BREW=1
+fi
+
 {{ template "brew-shellenv" . -}}
 export PATH="$HOME/.local/bin:$PATH"
 {{ template "mise-shims" . -}}
