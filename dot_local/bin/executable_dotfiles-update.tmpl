@@ -128,8 +128,9 @@ else
 fi
 
 if command -v mise >/dev/null 2>&1; then
-  # Pinned tools stay put; only tools set to "latest" move forward here.
-  log "Upgrading mise tools tracking latest..."
+  # Every tool is pinned in config (Renovate bumps the pins via PRs);
+  # `mise upgrade` here just ensures the pinned versions are installed.
+  log "Upgrading mise tools to pinned versions..."
   mise upgrade --yes
   log "Pruning superseded mise tool versions..."
   mise prune --yes
