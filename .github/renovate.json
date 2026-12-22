@@ -11,7 +11,40 @@
       "/(^|/)dot_config/mise/config\\.toml$/"
     ]
   },
+  "customDatasources": {
+    "grok-cli": {
+      "defaultRegistryUrlTemplate": "https://x.ai/cli/unified/latest",
+      "format": "plain"
+    },
+    "onepassword-cli": {
+      "defaultRegistryUrlTemplate": "https://app-updates.agilebits.com/product_history/CLI2",
+      "format": "html"
+    }
+  },
   "packageRules": [
+    {
+      "description": "grok has no GitHub releases (mise http backend); look up x.ai's plain-text latest-version endpoint. No release timestamps exist, so exempt from minimumReleaseAge",
+      "matchManagers": [
+        "mise"
+      ],
+      "matchDepNames": [
+        "grok"
+      ],
+      "overrideDatasource": "custom.grok-cli",
+      "minimumReleaseAge": null
+    },
+    {
+      "description": "1password-cli has no GitHub releases (aqua http / vfox HTML); look up the 1Password release-history page. No release timestamps exist, so exempt from minimumReleaseAge",
+      "matchManagers": [
+        "mise"
+      ],
+      "matchDepNames": [
+        "1password-cli"
+      ],
+      "overrideDatasource": "custom.onepassword-cli",
+      "extractVersion": "/op_darwin_arm64_v(?<version>.+)\\.zip$",
+      "minimumReleaseAge": null
+    },
     {
       "description": "Group everyday mise CLI and runtime minor/patch updates with automerge",
       "matchManagers": [
