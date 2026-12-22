@@ -18,6 +18,14 @@ if [ -z "${GITHUB_TOKEN:-}" ] && command -v gh >/dev/null 2>&1; then
   fi
 fi
 
+# mise <2026.12.1 resolves grok >=2.0.0 via legacy download URLs that 404;
+# upgrade mise first so this script cannot strand a stale machine.
+mise_version="$(mise --version | awk '{print $1}')"
+if awk -v v="$mise_version" 'BEGIN { split(v, a, "."); n = a[1] * 1000000 + a[2] * 10000 + a[3]; exit !(n < 2026120001) }'; then
+  printf '[chezmoi] mise %s predates the unified grok registry; upgrading mise via Homebrew...\n' "$mise_version"
+  brew upgrade mise || true
+fi
+
 printf '[chezmoi] Syncing global mise tools...\n'
 mise install --yes
 
