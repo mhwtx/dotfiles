@@ -1,0 +1,22 @@
+# Buildkite equivalent of .github/workflows/ci.yml (Phase 1: runs in parallel
+# with GitHub Actions until verified; ci.yml is removed in Phase 2).
+# lint: every build (PR + master push), static checks only, zero chezmoi execution.
+# render: master pushes only, never PR code (templates run arbitrary commands).
+# Job bodies live in .buildkite/scripts/ as files: inline commands would have
+# their $variables expanded by Buildkite at pipeline-upload time instead of
+# at step runtime.
+steps:
+  - label: "Lint"
+    key: "lint"
+    agents:
+      queue: "macos-medium"
+    timeout_in_minutes: 10
+    command: "bash .buildkite/scripts/lint.sh"
+
+  - label: "Render"
+    key: "render"
+    if: build.branch == "master" && build.env("BUILDKITE_PULL_REQUEST") == "false"
+    agents:
+      queue: "macos-medium"
+    timeout_in_minutes: 20
+    command: "bash .buildkite/scripts/render.sh"
