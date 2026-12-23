@@ -27,4 +27,4 @@ while IFS= read -r -d '' f; do
   plutil -lint "$f"
 done < <(find . -path ./.git -prune -o -type f -name '*.plist' ! -name '*.tmpl' -print0)
 
-ruby -ryaml -e 'YAML.load_file(".buildkite/pipeline.yml")'
+ruby -ryaml -e 'YAML.safe_load(File.read(".buildkite/pipeline.yml"))'
