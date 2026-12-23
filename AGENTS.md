@@ -21,11 +21,11 @@ Repo conventions and invariants for `mhwtx/dotfiles` (chezmoi, **macOS-only**).
 
 ## Permissions, hygiene & exclusions
 - Keep `private_` prefixes on `private_dot_homebrew`, `private_dot_ssh`, and `private_Library` so chezmoi matches `0700` directory modes (and `0600` on SSH files).
-- Repo-only files (`.github`, `AGENTS.md`, `README.md`) must stay in `.chezmoiignore.tmpl` so they never land in `$HOME`.
+- Repo-only files (`.github`, `.buildkite`, `AGENTS.md`, `README.md`) must stay in `.chezmoiignore.tmpl` so they never land in `$HOME`.
 - Never commit secrets or `openclaw` references.
 - Keep `README.md` concise and evergreen (no tool/version lists or numbered script inventories).
 
 ## Verification before committing
 - Render templates for **both** `interactive` and `headless` profiles.
-- Run `bash -n` and `shellcheck` on rendered `run_*.sh.tmpl` scripts and `dot_local/bin/executable_dotfiles-update.tmpl` (CI in `.github/workflows/ci.yml` enforces all of these steps).
+- Run `bash -n` and `shellcheck` on rendered `run_*.sh.tmpl` scripts and `dot_local/bin/executable_dotfiles-update.tmpl` (CI in `.buildkite/pipeline.yml` with `.buildkite/scripts/` enforces all of these steps).
 - Run `fish -n` on fish configs, `plutil -lint` on rendered plists, and `jq empty` on JSON files.
