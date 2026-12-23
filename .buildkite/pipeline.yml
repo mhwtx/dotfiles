@@ -1,5 +1,4 @@
-# Buildkite equivalent of .github/workflows/ci.yml (Phase 1: runs in parallel
-# with GitHub Actions until verified; ci.yml is removed in Phase 2).
+# Buildkite CI (replaces the former GitHub Actions workflow, removed in Phase 2).
 # lint: every build (PR + master push), static checks only, zero chezmoi execution.
 # render: master pushes only, never PR code (templates run arbitrary commands).
 # Job bodies live in .buildkite/scripts/ as files: inline commands would have
