@@ -2,28 +2,16 @@
 # with GitHub Actions until verified; ci.yml is removed in Phase 2).
 # lint: every build (PR + master push), static checks only, zero chezmoi execution.
 # render: master pushes only, never PR code (templates run arbitrary commands).
+# Job bodies live in .buildkite/scripts/ as files: inline commands would have
+# their $variables expanded by Buildkite at pipeline-upload time instead of
+# at step runtime.
 steps:
   - label: "Lint"
     key: "lint"
     agents:
       queue: "macos-medium"
     timeout_in_minutes: 10
-    command: |
-      set -euo pipefail
-      brew install shellcheck fish jq
-      jq empty .github/renovate.json
-      find . -name '*.toml' ! -name '*.tmpl' -not -path './.git/*' -print0 | xargs -0 python3 -c 'import tomllib, pathlib, sys; [tomllib.loads(pathlib.Path(p).read_text()) for p in sys.argv[1:]]'
-      while IFS= read -r -d '' f; do
-        bash -n "$f"
-        shellcheck "$f"
-      done < <(find . -path ./.git -prune -o -type f \( -name '*.sh' -o -name 'executable_*' \) ! -name '*.tmpl' -print0)
-      while IFS= read -r -d '' f; do
-        fish -n "$f"
-      done < <(find . -path ./.git -prune -o -type f -name '*.fish' ! -name '*.tmpl' -print0)
-      while IFS= read -r -d '' f; do
-        plutil -lint "$f"
-      done < <(find . -path ./.git -prune -o -type f -name '*.plist' ! -name '*.tmpl' -print0)
-      ruby -ryaml -e 'YAML.load_file(".buildkite/pipeline.yml")'
+    command: "bash .buildkite/scripts/lint.sh"
 
   - label: "Render"
     key: "render"
@@ -31,39 +19,4 @@ steps:
     agents:
       queue: "macos-medium"
     timeout_in_minutes: 20
-    command: |
-      set -euo pipefail
-      brew install chezmoi shellcheck fish jq
-      unset GITHUB_TOKEN GH_TOKEN
-      rendered_dir="$(mktemp -d)"
-      src_copy="$(mktemp -d)/src"
-      mkdir "$src_copy"
-      cp -a "$BUILDKITE_BUILD_CHECKOUT_PATH"/. "$src_copy"/
-      rm -rf "$src_copy/.git" "$src_copy/private_dot_ssh/private_authorized_keys.tmpl"
-      for profile in interactive headless; do
-        cfg_dir="$(mktemp -d)"
-        cfg="$cfg_dir/chezmoi.toml"
-        printf '[data]\nprofile = "%s"\n' "$profile" > "$cfg"
-        dest="$(mktemp -d)"
-        HOME="$dest" chezmoi apply --exclude scripts,externals --source "$src_copy" --destination "$dest" --config "$cfg"
-        plist_path="$dest/Library/LaunchAgents/io.willingham.dotfiles-update.plist"
-        if [ "$profile" = headless ]; then
-          test -f "$plist_path"
-        else
-          test ! -e "$plist_path"
-        fi
-        for script in run_*.sh.tmpl dot_local/bin/executable_dotfiles-update.tmpl; do
-          rendered="$rendered_dir/$profile-$(basename "$script")"
-          chezmoi execute-template --source "$src_copy" --config "$cfg" < "$script" > "$rendered"
-          bash -n "$rendered"
-          if grep -q '[^[:space:]]' "$rendered"; then
-            shellcheck "$rendered"
-          fi
-        done
-        chezmoi execute-template --source "$src_copy" --config "$cfg" < private_Library/LaunchAgents/io.willingham.dotfiles-update.plist.tmpl > "$rendered_dir/plist-$profile.plist"
-        plutil -lint "$rendered_dir/plist-$profile.plist"
-        fish -n "$src_copy/dot_config/fish/config.fish" "$src_copy/dot_config/fish/conf.d/aliases.fish" "$src_copy/dot_config/fish/conf.d/dotfiles-update.fish"
-        for toml in dot_config/mise/config.toml dot_config/helix/config.toml dot_config/helix/themes/ayu_dark.toml dot_grok/config.toml .chezmoiexternal.toml; do
-          chezmoi execute-template --source "$src_copy" --config "$cfg" < "$src_copy/$toml" | python3 -c 'import tomllib, sys; tomllib.loads(sys.stdin.read())'
-        done
-      done
+    command: "bash .buildkite/scripts/render.sh"
