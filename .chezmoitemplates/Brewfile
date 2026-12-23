@@ -4,8 +4,6 @@
 {{- end -}}
 # Managed by chezmoi (.chezmoitemplates/Brewfile) — profile: {{ $profile }}
 # Do not edit directly; edit .chezmoitemplates/Brewfile and run `chezmoi apply`.
-tap "omlahore/tap"
-
 brew "btop"
 brew "fish"
 brew "fisher"
@@ -13,7 +11,6 @@ brew "gh"
 brew "mise"
 brew "speedtest-go"
 brew "whosthere"
-brew "omlahore/tap/removemacai", trusted: true
 
 cask "1password"
 cask "font-atkinson-hyperlegible-next"
@@ -24,6 +21,7 @@ cask "grok-build-app"
 cask "mole-app"
 cask "obsidian"
 cask "orbstack"
+cask "removemacai"
 cask "slack"
 cask "tailscale-app"
 cask "thaw@beta"
