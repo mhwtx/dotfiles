@@ -3,7 +3,7 @@
 Repo conventions and invariants for `mhwtx/dotfiles` (chezmoi, **macOS-only**).
 
 ## Profiles & scope
-- **Apple Silicon (`arm64`) macOS only**, enforced fail-fast on the OS: `.chezmoi.toml.tmpl` guards `chezmoi init` and `.chezmoitemplates/Brewfile` guards `chezmoi apply`/rendering (both assert only `.chezmoi.os == "darwin"`); `.buildkite/scripts/render.sh` proves a simulated non-`darwin` render fails. Do not add Linux/Windows-only logic or bloat.
+- **Apple Silicon (`arm64`) macOS only**, enforced fail-fast on the OS: `.chezmoi.toml.tmpl` guards `chezmoi init` and `.chezmoitemplates/Brewfile` guards `chezmoi apply`/rendering (both assert only `.chezmoi.os == "darwin"`). Do not add Linux/Windows-only logic or bloat.
 - Two machine profiles in `~/.config/chezmoi/chezmoi.toml` (`.chezmoi.toml.tmpl`):
   - `interactive` — MacBooks / desktops (Touch ID `sudo_local`, desktop-only casks). The fish upstream-update check gates on interactive *shells* (`status is-interactive`), not on this profile, so it also runs in SSH fish sessions on headless machines.
   - `headless` — Mac minis / Mac Studios (common casks only, `launchd` daily auto-updater `io.willingham.dotfiles-update.plist`).

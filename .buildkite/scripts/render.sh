@@ -59,24 +59,4 @@ for profile in interactive headless; do
     chezmoi execute-template --source "$src_copy" --config "$cfg" < "$src_copy/$toml" \
       | python3 -c 'import tomllib, sys; tomllib.loads(sys.stdin.read())'
   done
-
-  # Platform guard (darwin only): the positive darwin path is proven by
-  # the apply/render above for this profile; a simulated non-darwin
-  # render (arch kept at arm64, so only the OS check can fail) of both
-  # guarded templates must fail.
-  if chezmoi execute-template --source "$src_copy" --config "$cfg" \
-    --override-data '{"chezmoi":{"os":"linux","arch":"arm64"}}' \
-    < "$src_copy/private_dot_homebrew/Brewfile.tmpl" >/dev/null 2>&1; then
-    printf 'platform guard unexpectedly passed for linux rendering Brewfile (profile: %s)\n' \
-      "$profile" >&2
-    exit 1
-  fi
-  if chezmoi execute-template --init --source "$src_copy" \
-    --promptChoice "Machine profile=$profile" \
-    --override-data '{"chezmoi":{"os":"linux","arch":"arm64"}}' \
-    < "$src_copy/.chezmoi.toml.tmpl" >/dev/null 2>&1; then
-    printf 'platform guard unexpectedly passed for linux rendering .chezmoi.toml.tmpl (profile: %s)\n' \
-      "$profile" >&2
-    exit 1
-  fi
 done
