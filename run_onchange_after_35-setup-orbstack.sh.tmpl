@@ -25,7 +25,7 @@ set_orb_config app.start_at_login true
 set_orb_config rosetta true
 set_orb_config docker.expose_ports_to_lan false
 set_orb_config machines.expose_ports_to_lan false
-set_orb_config k8s.enable false
+set_orb_config k8s.enable true
 
 # Ensure OrbStack is running (non-fatal on a brand-new Mac if first-run approval is still needed).
 if [ "$(orbctl status 2>/dev/null || true)" != "Running" ]; then
