@@ -23,8 +23,10 @@ cask "obsidian"
 cask "orbstack"
 cask "slack"
 cask "tailscale-app"
+cask "tinycast"
 cask "thaw@beta"
 {{-   if eq $profile "interactive" }}
+cask "brave-origin@nightly"
 cask "spotify"
 cask "webull"
 {{-   end }}
