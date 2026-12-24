@@ -25,6 +25,10 @@ cask "slack"
 cask "tailscale-app"
 cask "thaw@beta"
 {{-   if eq $profile "interactive" }}
+cask "brave-origin@nightly"
 cask "spotify"
+{{- if eq .chezmoi.arch "arm64" }}
+cask "tinycast"
+{{- end }}
 cask "webull"
 {{-   end }}
