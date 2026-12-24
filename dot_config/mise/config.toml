@@ -1,10 +1,12 @@
 [tools]
 1password-cli = "2.44.0"
+antigravity-cli = "1.6.4"
 bat = "0.27.0"
 bun = "1.5.0"
 chezmoi = "2.75.0"
 cilium-cli = "0.20.3"
 cmake = "4.5.2"
+codex = "0.180.0"
 ctlptl = "0.9.6"
 dotnet = "11.0.101"
 eza = "0.23.5"
