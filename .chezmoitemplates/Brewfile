@@ -16,6 +16,8 @@ brew "speedtest-go"
 brew "whosthere"
 
 cask "1password"
+cask "antigravity"
+cask "chatgpt"
 cask "font-atkinson-hyperlegible-next"
 cask "font-meslo-lg-nerd-font"
 cask "ghostty"
