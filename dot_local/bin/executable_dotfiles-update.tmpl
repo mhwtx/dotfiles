@@ -31,8 +31,42 @@ fi
 export PATH="$HOME/.local/bin:$PATH"
 {{ template "mise-shims" . -}}
 
-LOCK_DIR="/tmp/dotfiles-update-${USER:-$(id -un)}.lock"
+# The lock must live in a directory only this user can write to; in a shared
+# directory such as /tmp another account could pre-create it and block updates.
+MY_UID=$(id -u)
+private_dir() {
+  [ -n "$1" ] && [ -d "$1" ] && [ ! -L "$1" ] &&
+    [ -n "$(find "$1" -maxdepth 0 -type d -user "$MY_UID" ! -perm -0020 ! -perm -0002 2>/dev/null)" ]
+}
+
+LOCK_PARENT=""
+for candidate in "${TMPDIR:-}" "$(getconf DARWIN_USER_TEMP_DIR 2>/dev/null || true)"; do
+  candidate="${candidate%/}"
+  if private_dir "$candidate"; then
+    LOCK_PARENT="$candidate"
+    break
+  fi
+done
+if [ -z "$LOCK_PARENT" ]; then
+  LOCK_PARENT="$HOME/.cache"
+  (umask 077; mkdir -p "$LOCK_PARENT" 2>/dev/null || true)
+  if ! private_dir "$LOCK_PARENT"; then
+    printf '[dotfiles-update] No private directory for the lock (%s is not owned by you or is writable by others); exiting.\n' "$LOCK_PARENT" >&2
+    exit 1
+  fi
+fi
+
+LOCK_DIR="$LOCK_PARENT/dotfiles-update.lock"
 LOCK_PID_FILE="$LOCK_DIR/pid"
+
+# A pre-existing lock that is symlinked, foreign-owned, or group/world-writable
+# must not be followed or reclaimed; exit 1 so launchd records the failure.
+# A lock owned by this user passes through to acquire_lock below, which
+# exits 0 if it is legitimately held and reclaims it if it is stale.
+if { [ -e "$LOCK_DIR" ] || [ -L "$LOCK_DIR" ]; } && ! private_dir "$LOCK_DIR"; then
+  printf '[dotfiles-update] Lock %s is unavailable or not owned by you; exiting.\n' "$LOCK_DIR" >&2
+  exit 1
+fi
 
 cleanup_lock() {
   if [ "$(cat "$LOCK_PID_FILE" 2>/dev/null || true)" = "$$" ]; then
