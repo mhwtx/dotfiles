@@ -1,9 +1,4 @@
-{{- $gh := "gh" -}}
-{{- if eq .chezmoi.arch "arm64" -}}
-{{-   $gh = "/opt/homebrew/bin/gh" -}}
-{{- else if eq .chezmoi.arch "amd64" -}}
-{{-   $gh = "/usr/local/bin/gh" -}}
-{{- end -}}
+{{- $gh := "/opt/homebrew/bin/gh" -}}
 [credential "https://github.com"]
 	helper = 
 	helper = !{{ $gh }} auth git-credential

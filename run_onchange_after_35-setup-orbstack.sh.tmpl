@@ -22,9 +22,7 @@ set_orb_config() {
 
 # Enforce shared OrbStack settings (leave hardware-specific cpu/memory_mib untouched).
 set_orb_config app.start_at_login true
-{{- if eq .chezmoi.arch "arm64" }}
 set_orb_config rosetta true
-{{- end }}
 set_orb_config docker.expose_ports_to_lan false
 set_orb_config machines.expose_ports_to_lan false
 set_orb_config k8s.enable false

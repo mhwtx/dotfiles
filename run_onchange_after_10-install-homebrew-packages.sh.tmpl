@@ -10,13 +10,8 @@ mkdir -p "$HOME/.local/bin"
 BREW_BIN=""
 if command -v brew >/dev/null 2>&1; then
   BREW_BIN="$(command -v brew)"
-else
-  for candidate in /opt/homebrew/bin/brew /usr/local/bin/brew; do
-    if [ -x "$candidate" ]; then
-      BREW_BIN="$candidate"
-      break
-    fi
-  done
+elif [ -x /opt/homebrew/bin/brew ]; then
+  BREW_BIN="/opt/homebrew/bin/brew"
 fi
 
 if [ -z "$BREW_BIN" ]; then
