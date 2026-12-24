@@ -40,7 +40,9 @@ private_dir() {
 }
 
 LOCK_PARENT=""
-for candidate in "${TMPDIR:-}" "$(getconf DARWIN_USER_TEMP_DIR 2>/dev/null || true)"; do
+# Prefer the stable per-user temp dir so every caller (launchd, SSH, shell)
+# converges on the same lock; TMPDIR is caller-specific and could split it.
+for candidate in "$(getconf DARWIN_USER_TEMP_DIR 2>/dev/null || true)" "${TMPDIR:-}"; do
   candidate="${candidate%/}"
   if private_dir "$candidate"; then
     LOCK_PARENT="$candidate"
@@ -75,7 +77,7 @@ cleanup_lock() {
 }
 
 acquire_lock() {
-  if mkdir "$LOCK_DIR" 2>/dev/null; then
+  if (umask 077; mkdir "$LOCK_DIR" 2>/dev/null); then
     printf '%s\n' "$$" >"$LOCK_PID_FILE"
     return 0
   fi
@@ -135,7 +137,7 @@ acquire_lock() {
     return 1
   fi
   rm -rf "$stale_dir"
-  if ! mkdir "$LOCK_DIR" 2>/dev/null; then
+  if ! (umask 077; mkdir "$LOCK_DIR" 2>/dev/null); then
     printf '[dotfiles-update] Another update won the lock race (%s); exiting.\n' "$LOCK_DIR"
     return 1
   fi
