@@ -23,7 +23,9 @@ cask "obsidian"
 cask "orbstack"
 cask "slack"
 cask "tailscale-app"
+{{- if eq .chezmoi.arch "arm64" }}
 cask "tinycast"
+{{- end }}
 cask "thaw@beta"
 {{-   if eq $profile "interactive" }}
 cask "brave-origin@nightly"
