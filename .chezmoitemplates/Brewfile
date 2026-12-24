@@ -1,3 +1,6 @@
+{{- if ne .chezmoi.os "darwin" -}}
+{{-   fail (printf "unsupported platform %s (expected darwin)" .chezmoi.os) -}}
+{{- end -}}
 {{- $profile := dig "profile" "interactive" . -}}
 {{- if not (has $profile (list "interactive" "headless")) -}}
 {{-   fail (printf "invalid chezmoi profile %q (expected \"interactive\" or \"headless\")" $profile) -}}
@@ -27,8 +30,6 @@ cask "thaw@beta"
 {{-   if eq $profile "interactive" }}
 cask "brave-origin@nightly"
 cask "spotify"
-{{- if eq .chezmoi.arch "arm64" }}
 cask "tinycast"
-{{- end }}
 cask "webull"
 {{-   end }}

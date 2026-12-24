@@ -1,3 +1,6 @@
+{{- if ne .chezmoi.os "darwin" -}}
+{{-   fail (printf "unsupported platform %s (expected darwin)" .chezmoi.os) -}}
+{{- end -}}
 {{- $profileChoices := list "interactive" "headless" -}}
 {{- $profile := promptChoiceOnce . "profile" "Machine profile" $profileChoices "interactive" -}}
 
