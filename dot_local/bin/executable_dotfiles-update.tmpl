@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sync dotfiles (chezmoi), mise tools, and Homebrew packages.
+# Sync Homebrew packages, dotfiles (chezmoi), and mise tools.
 # Usage: dotfiles-update [--no-brew]
 
 set -euo pipefail
@@ -42,12 +42,21 @@ log() {
 
 log "Starting update..."
 
+# Upgrade Homebrew first so bootstrap tools (especially mise) are current
+# before chezmoi hooks sync pinned mise tool versions.
+if [ "$RUN_BREW" -eq 1 ] && command -v brew >/dev/null 2>&1; then
+  log "Updating Homebrew formulae and casks..."
+  brew update
+  # --greedy upgrades auto_updates casks too, keeping headless Macs in sync with brew bundle.
+  brew upgrade --greedy
+fi
+
 if command -v chezmoi >/dev/null 2>&1; then
   log "Running chezmoi update..."
   # grok writes runtime keys into ~/.grok/config.toml; force-apply it before
   # the full apply so non-interactive runs (e.g. launchd) don't prompt.
   chezmoi update --keep-going --apply=false
-  chezmoi apply --force "$HOME/.grok/config.toml"
+  chezmoi apply --force --parent-dirs "$HOME/.grok/config.toml"
   chezmoi apply --keep-going
 else
   log "ERROR: chezmoi not found in PATH; aborting update." >&2
@@ -61,13 +70,6 @@ if command -v mise >/dev/null 2>&1; then
   mise prune --yes
 else
   log "Warning: mise not found in PATH; skipping mise upgrade/prune."
-fi
-
-if [ "$RUN_BREW" -eq 1 ] && command -v brew >/dev/null 2>&1; then
-  log "Updating Homebrew formulae and casks..."
-  brew update
-  # --greedy upgrades auto_updates casks too, keeping headless Macs in sync with brew bundle.
-  brew upgrade --greedy
 fi
 
 log "Done."
