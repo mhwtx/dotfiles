@@ -25,7 +25,7 @@ cask "mole-app"
 cask "obsidian"
 cask "orbstack"
 cask "slack"
-cask "t3-code@nightly"
+cask "t3-code"
 cask "tailscale-app"
 cask "thaw@beta"
 {{-   if eq $profile "interactive" }}
