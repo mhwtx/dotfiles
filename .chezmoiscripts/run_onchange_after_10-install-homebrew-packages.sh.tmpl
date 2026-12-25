@@ -1,27 +1,19 @@
 #!/usr/bin/env bash
 {{- $profile := dig "profile" "interactive" . }}
 # profile: {{ $profile }}
-# Brewfile sha256: {{ includeTemplate "Brewfile" . | sha256sum }}
+# Brewfile sha256: {{ include "private_dot_homebrew/Brewfile.tmpl" | sha256sum }}
 
 set -euo pipefail
 
 mkdir -p "$HOME/.local/bin"
 
-BREW_BIN=""
-if command -v brew >/dev/null 2>&1; then
-  BREW_BIN="$(command -v brew)"
-elif [ -x /opt/homebrew/bin/brew ]; then
-  BREW_BIN="/opt/homebrew/bin/brew"
-fi
-
-if [ -z "$BREW_BIN" ]; then
+{{ template "brew-shellenv" . -}}
+if ! command -v brew >/dev/null 2>&1; then
   printf '[chezmoi] Homebrew not found. Install it first:\n' >&2
   # shellcheck disable=SC2016
   printf '  /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"\n' >&2
   exit 1
 fi
-
-eval "$("$BREW_BIN" shellenv)"
 
 BREWFILE="$HOME/.homebrew/Brewfile"
 if [ ! -f "$BREWFILE" ]; then
@@ -48,7 +40,7 @@ if [ "$cleanup_status" -ne 0 ]; then
   if printf '%s\n' "$filtered_output" | grep -E 'Would (uninstall|untap)( |:)' >/dev/null; then
     printf '\n[chezmoi] Homebrew drift detected (installed outside %s):\n' "$BREWFILE"
     printf '%s\n' "$filtered_output"
-    printf 'Add wanted entries to .chezmoitemplates/Brewfile, or prune manually with:\n'
+    printf 'Add wanted entries to private_dot_homebrew/Brewfile.tmpl, or prune manually with:\n'
     printf '  brew bundle cleanup --file=%s %s --force\n' "$BREWFILE" "${cleanup_flags[*]}"
   else
     printf '\n[chezmoi] Homebrew cleanup check failed (exit %s):\n' "$cleanup_status" >&2

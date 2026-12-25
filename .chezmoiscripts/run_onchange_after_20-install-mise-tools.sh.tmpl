@@ -18,21 +18,6 @@ if [ -z "${GITHUB_TOKEN:-}" ] && command -v gh >/dev/null 2>&1; then
   fi
 fi
 
-# mise <2026.12.1 resolves grok >=2.0.0 via legacy download URLs that 404;
-# upgrade mise first so this script cannot strand a stale machine.
-mise_version="$(mise --version | awk '{print $1}')"
-if awk -v v="$mise_version" 'BEGIN { split(v, a, "."); n = a[1] * 1000000 + a[2] * 10000 + a[3]; exit !(n < 2026120001) }'; then
-  # Only dotfiles-update opts in (DOTFILES_BREW_UPGRADE_OK=1 when brew is
-  # enabled); a missing flag — standalone apply, --no-brew, or the rollout
-  # run by an older updater — must never touch Homebrew from this hook.
-  if [ "${DOTFILES_BREW_UPGRADE_OK:-0}" = "1" ]; then
-    printf '[chezmoi] mise %s predates the unified grok registry; upgrading mise via Homebrew...\n' "$mise_version"
-    brew upgrade mise || true
-  else
-    printf '[chezmoi] mise %s is too old for the pinned grok 2.x (needs >=2026.12.1 for the unified registry); upgrade mise and re-run.\n' "$mise_version" >&2
-  fi
-fi
-
 printf '[chezmoi] Syncing global mise tools...\n'
 mise install --yes
 

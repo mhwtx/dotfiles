@@ -1,9 +1,5 @@
-# Buildkite CI (replaces the former GitHub Actions workflow, removed in Phase 2).
-# lint: every build (PR + master push), static checks only, zero chezmoi execution.
-# render: master pushes only, never PR code (templates run arbitrary commands).
-# Job bodies live in .buildkite/scripts/ as files: inline commands would have
-# their $variables expanded by Buildkite at pipeline-upload time instead of
-# at step runtime.
+# lint runs static checks on all builds; render runs on master only (templates can run commands).
+# Step bodies live in .buildkite/scripts/ so Buildkite doesn't interpolate $variables at upload time.
 steps:
   - label: "Lint"
     key: "lint"

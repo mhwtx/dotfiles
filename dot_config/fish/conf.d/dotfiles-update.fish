@@ -1,5 +1,5 @@
-# Zero-lag Oh-My-Zsh-style dotfiles update check for interactive fish shells.
-# Fetches origin in the background at most once per DOTFILES_UPDATE_INTERVAL (default 24h)
+# Periodic background dotfiles update check for interactive fish shells.
+# Fetches origin at most once per DOTFILES_UPDATE_INTERVAL (default 24h)
 # and prompts when new commits are waiting on the upstream tracking branch.
 
 if not status is-interactive
@@ -7,7 +7,6 @@ if not status is-interactive
 end
 
 function __dotfiles_check_update --on-event fish_prompt
-    # Run once per shell session, then unregister this hook.
     functions -e __dotfiles_check_update
 
     set -l repo "$HOME/.local/share/chezmoi"
@@ -25,15 +24,17 @@ function __dotfiles_check_update --on-event fish_prompt
         set fetch_interval "$DOTFILES_UPDATE_INTERVAL"
     end
     set -l prompt_interval 43200
-
     set -l now (date +%s)
 
-    # 1. Instant local check: are we already behind origin?
+    # 1. Local check: are we already behind origin?
     set -l behind (git -C "$repo" rev-list --count 'HEAD..@{u}' 2>/dev/null)
     if test -n "$behind"; and test "$behind" -gt 0
         set -l last_prompt 0
         if test -f "$prompt_stamp"
-            set last_prompt (cat "$prompt_stamp" 2>/dev/null; or echo 0)
+            set -l raw (string trim -- (cat "$prompt_stamp" 2>/dev/null))
+            if string match -qr '^[0-9]+$' -- "$raw"
+                set last_prompt "$raw"
+            end
         end
         if test (math "$now - $last_prompt") -ge "$prompt_interval"; and isatty stdin
             echo "$now" >"$prompt_stamp"
@@ -54,14 +55,17 @@ function __dotfiles_check_update --on-event fish_prompt
         end
     end
 
-    # 2. Async background fetch (0ms added to shell startup).
+    # 2. Background fetch so shell startup isn't blocked.
     set -l last_fetch 0
     if test -f "$fetch_stamp"
-        set last_fetch (cat "$fetch_stamp" 2>/dev/null; or echo 0)
+        set -l raw (string trim -- (cat "$fetch_stamp" 2>/dev/null))
+        if string match -qr '^[0-9]+$' -- "$raw"
+            set last_fetch "$raw"
+        end
     end
     if test (math "$now - $last_fetch") -ge "$fetch_interval"
         echo "$now" >"$fetch_stamp"
-        fish -c "git -C '$repo' fetch --quiet origin" >/dev/null 2>&1 &
+        git -C "$repo" fetch --quiet origin >/dev/null 2>&1 &
         disown 2>/dev/null
     end
 end

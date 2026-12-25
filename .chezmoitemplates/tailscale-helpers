@@ -1,3 +1,10 @@
+TS_BIN=""
+if command -v tailscale >/dev/null 2>&1; then
+  TS_BIN="$(command -v tailscale)"
+elif [ -x /Applications/Tailscale.app/Contents/MacOS/Tailscale ]; then
+  TS_BIN="/Applications/Tailscale.app/Contents/MacOS/Tailscale"
+fi
+
 read_ts_status() {
   local json
   json="$("$TS_BIN" status --json 2>/dev/null || true)"

@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+{{- $profile := dig "profile" "interactive" . }}
+# profile: {{ $profile }}
+# plist sha256: {{ include "private_Library/LaunchAgents/io.willingham.dotfiles-update.plist.tmpl" | sha256sum }}
+
+set -euo pipefail
+
+PROFILE="{{ $profile }}"
+PLIST="$HOME/Library/LaunchAgents/io.willingham.dotfiles-update.plist"
+LABEL="io.willingham.dotfiles-update"
+UID_NUM="$(id -u)"
+
+DOMAIN=""
+if launchctl print "gui/$UID_NUM" >/dev/null 2>&1; then
+  DOMAIN="gui/$UID_NUM"
+elif launchctl print "user/$UID_NUM" >/dev/null 2>&1; then
+  DOMAIN="user/$UID_NUM"
+fi
+
+# Never bootout the running LaunchAgent that invoked this apply; doing so
+# terminates the apply mid-flight.
+SELF_RUNNING=0
+if [ "${XPC_SERVICE_NAME:-}" = "$LABEL" ]; then
+  SELF_RUNNING=1
+fi
+
+bootout_all() {
+  local domain
+  for domain in "gui/$UID_NUM" "user/$UID_NUM"; do
+    if launchctl print "$domain/$LABEL" >/dev/null 2>&1; then
+      printf '[chezmoi] Unloading LaunchAgent %s in %s...\n' "$LABEL" "$domain"
+      launchctl bootout "$domain/$LABEL" || true
+    fi
+  done
+}
+
+if [ "$PROFILE" != "headless" ]; then
+  if [ "$SELF_RUNNING" -eq 0 ]; then
+    bootout_all
+  fi
+  if [ -f "$PLIST" ]; then
+    printf '[chezmoi] Removing %s (profile: %s)...\n' "$PLIST" "$PROFILE"
+    rm -f "$PLIST"
+  fi
+  exit 0
+fi
+
+if [ "$SELF_RUNNING" -eq 1 ]; then
+  printf '[chezmoi] %s is running this apply; updated plist applies on next load.\n' "$LABEL"
+  exit 0
+fi
+
+bootout_all
+
+if [ ! -f "$PLIST" ]; then
+  exit 0
+fi
+
+if [ -z "$DOMAIN" ]; then
+  printf '[chezmoi] No active launchctl domain found; agent will load on next login.\n'
+  exit 0
+fi
+
+if launchctl print "$DOMAIN/$LABEL" >/dev/null 2>&1; then
+  printf '[chezmoi] %s already loaded in %s; updated plist applies on next load.\n' "$LABEL" "$DOMAIN"
+  exit 0
+fi
+
+printf '[chezmoi] Reloading LaunchAgent %s in %s...\n' "$LABEL" "$DOMAIN"
+launchctl bootstrap "$DOMAIN" "$PLIST"

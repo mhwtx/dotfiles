@@ -28,7 +28,7 @@ chezmoi init --prompt && chezmoi apply
 
 ## How things are organized
 
-- **Homebrew** handles the shell, macOS apps/fonts, and the bootstrap layer. Edit `.chezmoitemplates/Brewfile`.
+- **Homebrew** handles the shell, macOS apps/fonts, and the bootstrap layer. Edit `private_dot_homebrew/Brewfile.tmpl`.
 - **mise** handles language runtimes and CLI dev tools, pinned in `dot_config/mise/config.toml` and kept up to date by Renovate.
 - **Shell & editor** configs (`fish`, `ghostty`, `helix`, `git`, `ssh`) are shared across all machines and written to fail safely when an optional app isn't present.
 
