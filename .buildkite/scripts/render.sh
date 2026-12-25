@@ -1,35 +1,42 @@
 #!/bin/bash
-# Render both profiles and validate outputs. Master pushes only (see the
-# step condition in pipeline.yml): templates can run arbitrary commands,
-# so PR code is never rendered. Kept as a script file (not inline pipeline
-# YAML) so Buildkite's upload-time variable interpolation cannot mangle
-# $variables or $(...) substitutions.
+# Render templates for both profiles and validate outputs (CI master + local verification).
 set -euo pipefail
 
-brew install chezmoi shellcheck fish jq
+missing=()
+for cmd in chezmoi shellcheck; do
+  command -v "$cmd" >/dev/null 2>&1 || missing+=("$cmd")
+done
+if [ "${#missing[@]}" -gt 0 ]; then
+  if [ -n "${BUILDKITE:-}" ]; then
+    NONINTERACTIVE=1 brew install "${missing[@]}"
+  else
+    printf 'Missing required tools: %s\n' "${missing[*]}" >&2
+    exit 1
+  fi
+fi
 
 unset GITHUB_TOKEN GH_TOKEN
-rendered_dir="$(mktemp -d)"
+repo_root="${BUILDKITE_BUILD_CHECKOUT_PATH:-$PWD}"
+work_dir="$(mktemp -d)"
+trap 'rm -rf "$work_dir"' EXIT
 
-# Copy without .git, and without private_authorized_keys.tmpl
-# whose gitHubKeys template makes an unauthenticated GitHub API
-# call that rate-limits (403) from shared runner IPs.
-src_copy="$(mktemp -d)/src"
-mkdir "$src_copy"
-cp -a "$BUILDKITE_BUILD_CHECKOUT_PATH"/. "$src_copy"/
+rendered_dir="$work_dir/rendered"
+src_copy="$work_dir/src"
+mkdir -p "$rendered_dir" "$src_copy"
+
+# Exclude .git and authorized_keys (gitHubKeys makes an unauthenticated GitHub API call).
+cp -a "$repo_root"/. "$src_copy"/
 rm -rf "$src_copy/.git" "$src_copy/private_dot_ssh/private_authorized_keys.tmpl"
 
 for profile in interactive headless; do
-  cfg_dir="$(mktemp -d)"
-  cfg="$cfg_dir/chezmoi.toml"
+  cfg="$work_dir/chezmoi-$profile.toml"
+  dest="$work_dir/dest-$profile"
+  mkdir -p "$dest"
   printf '[data]\nprofile = "%s"\n' "$profile" > "$cfg"
-  dest="$(mktemp -d)"
 
   HOME="$dest" chezmoi apply --exclude scripts,externals \
     --source "$src_copy" --destination "$dest" --config "$cfg"
 
-  # Profile gating: the daily-update LaunchAgent plist must exist
-  # only on headless (it is .chezmoiignore'd on interactive).
   plist_path="$dest/Library/LaunchAgents/io.willingham.dotfiles-update.plist"
   if [ "$profile" = headless ]; then
     test -f "$plist_path"
@@ -37,26 +44,15 @@ for profile in interactive headless; do
     test ! -e "$plist_path"
   fi
 
-  for script in run_*.sh.tmpl dot_local/bin/executable_dotfiles-update.tmpl; do
+  for script in "$src_copy"/.chezmoiscripts/run_*.sh.tmpl "$src_copy"/dot_local/bin/executable_dotfiles-update.tmpl; do
     rendered="$rendered_dir/$profile-$(basename "$script")"
     chezmoi execute-template --source "$src_copy" --config "$cfg" < "$script" > "$rendered"
     bash -n "$rendered"
-    if grep -q '[^[:space:]]' "$rendered"; then
-      shellcheck "$rendered"
-    fi
+    shellcheck "$rendered"
   done
 
   chezmoi execute-template --source "$src_copy" --config "$cfg" \
-    < private_Library/LaunchAgents/io.willingham.dotfiles-update.plist.tmpl \
+    < "$src_copy/private_Library/LaunchAgents/io.willingham.dotfiles-update.plist.tmpl" \
     > "$rendered_dir/plist-$profile.plist"
   plutil -lint "$rendered_dir/plist-$profile.plist"
-
-  fish -n "$src_copy/dot_config/fish/config.fish" \
-    "$src_copy/dot_config/fish/conf.d/aliases.fish" \
-    "$src_copy/dot_config/fish/conf.d/dotfiles-update.fish"
-
-  for toml in dot_config/mise/config.toml dot_config/helix/config.toml dot_config/helix/themes/ayu_dark.toml dot_grok/config.toml .chezmoiexternal.toml; do
-    chezmoi execute-template --source "$src_copy" --config "$cfg" < "$src_copy/$toml" \
-      | python3 -c 'import tomllib, sys; tomllib.loads(sys.stdin.read())'
-  done
 done

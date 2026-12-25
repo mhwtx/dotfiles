@@ -5,7 +5,7 @@ set -euo pipefail
 
 {{ template "brew-shellenv" . -}}
 
-{{ template "fish-bin" . -}}
+FISH_BIN="$(command -v fish || true)"
 
 if [ -z "$FISH_BIN" ]; then
   printf '[chezmoi] fish not found; aborting fisher plugin sync.\n' >&2

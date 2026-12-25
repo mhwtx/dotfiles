@@ -51,8 +51,7 @@ if command -v gh >/dev/null 2>&1; then
 fi
 
 # Tailscale (Willingham Cloud: willingham.io)
-{{ template "tailscale-bin" . -}}
-{{ template "tailscale-status" . -}}
+{{ template "tailscale-helpers" . -}}
 if [ -n "$TS_BIN" ]; then
   ts_state=""
   ts_tailnet=""
@@ -75,7 +74,7 @@ if command -v orbctl >/dev/null 2>&1; then
 fi
 
 printf '\nNext:\n'
-if command -v brew >/dev/null 2>&1 && [ -x "$(brew --prefix)/bin/fish" ]; then
-  printf '  Start your login fish shell: exec %s -l\n' "$(brew --prefix)/bin/fish"
+if FISH_BIN="$(command -v fish)"; then
+  printf '  Start your login fish shell: exec %s -l\n' "$FISH_BIN"
 fi
 printf '============================================================\n'

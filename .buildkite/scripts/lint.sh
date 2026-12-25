@@ -1,18 +1,26 @@
 #!/bin/bash
-# Static checks only, on PRs and master pushes. Zero chezmoi execution:
-# template functions run arbitrary commands at render time, so PR code
-# is never rendered here. Plain (non-.tmpl) files only; rendered
-# counterparts are validated by the render step on master.
-# Kept as a script file (not inline pipeline YAML) so Buildkite's
-# upload-time variable interpolation cannot mangle $variables.
+# Static checks on plain (non-template) files; safe to run on untrusted PRs.
 set -euo pipefail
 
-brew install shellcheck fish jq
+missing=()
+for cmd in shellcheck fish jq yq; do
+  command -v "$cmd" >/dev/null 2>&1 || missing+=("$cmd")
+done
+if [ "${#missing[@]}" -gt 0 ]; then
+  if [ -n "${BUILDKITE:-}" ]; then
+    NONINTERACTIVE=1 brew install "${missing[@]}"
+  else
+    printf 'Missing required tools: %s\n' "${missing[*]}" >&2
+    exit 1
+  fi
+fi
 
 jq empty .github/renovate.json
+git config --file dot_gitconfig --list >/dev/null
 
-find . -name '*.toml' ! -name '*.tmpl' -not -path './.git/*' -print0 \
-  | xargs -0 python3 -c 'import tomllib, pathlib, sys; [tomllib.loads(pathlib.Path(p).read_text()) for p in sys.argv[1:]]'
+while IFS= read -r -d '' f; do
+  yq -p toml -o json '.' "$f" >/dev/null
+done < <(find . -path ./.git -prune -o -type f -name '*.toml' ! -name '*.tmpl' -print0)
 
 while IFS= read -r -d '' f; do
   bash -n "$f"
@@ -22,9 +30,5 @@ done < <(find . -path ./.git -prune -o -type f \( -name '*.sh' -o -name 'executa
 while IFS= read -r -d '' f; do
   fish -n "$f"
 done < <(find . -path ./.git -prune -o -type f -name '*.fish' ! -name '*.tmpl' -print0)
-
-while IFS= read -r -d '' f; do
-  plutil -lint "$f"
-done < <(find . -path ./.git -prune -o -type f -name '*.plist' ! -name '*.tmpl' -print0)
 
 ruby -ryaml -e 'YAML.safe_load(File.read(".buildkite/pipeline.yml"))'

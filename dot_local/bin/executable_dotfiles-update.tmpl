@@ -19,136 +19,22 @@ for arg in "$@"; do
   esac
 done
 
-# Hooks run by chezmoi apply below inherit this explicit opt-in/out; the
-# 20- mise hook only touches Homebrew when DOTFILES_BREW_UPGRADE_OK=1.
-if [ "$RUN_BREW" -eq 1 ]; then
-  export DOTFILES_BREW_UPGRADE_OK=1
-else
-  export DOTFILES_BREW_UPGRADE_OK=0
+# Acquire an exclusive non-blocking lock via macOS lockf (EX_TEMPFAIL=75 if held).
+if [ -z "${_DOTFILES_UPDATE_LOCKED:-}" ]; then
+  mkdir -p "$HOME/.cache"
+  export _DOTFILES_UPDATE_LOCKED=1
+  rc=0
+  /usr/bin/lockf -s -k -t 0 "$HOME/.cache/dotfiles-update.lock" "$0" "$@" || rc=$?
+  if [ "$rc" -eq 75 ]; then
+    printf '[dotfiles-update] Another update is already running; exiting.\n'
+    exit 0
+  fi
+  exit "$rc"
 fi
 
 {{ template "brew-shellenv" . -}}
 export PATH="$HOME/.local/bin:$PATH"
 {{ template "mise-shims" . -}}
-
-# The lock must live in a directory only this user can write to; in a shared
-# directory such as /tmp another account could pre-create it and block updates.
-MY_UID=$(id -u)
-private_dir() {
-  [ -n "$1" ] && [ -d "$1" ] && [ ! -L "$1" ] &&
-    [ -n "$(find "$1" -maxdepth 0 -type d -user "$MY_UID" ! -perm -0020 ! -perm -0002 2>/dev/null)" ]
-}
-
-LOCK_PARENT=""
-# Prefer the stable per-user temp dir so every caller (launchd, SSH, shell)
-# converges on the same lock; TMPDIR is caller-specific and could split it.
-for candidate in "$(getconf DARWIN_USER_TEMP_DIR 2>/dev/null || true)" "${TMPDIR:-}"; do
-  candidate="${candidate%/}"
-  if private_dir "$candidate"; then
-    LOCK_PARENT="$candidate"
-    break
-  fi
-done
-if [ -z "$LOCK_PARENT" ]; then
-  LOCK_PARENT="$HOME/.cache"
-  (umask 077; mkdir -p "$LOCK_PARENT" 2>/dev/null || true)
-  if ! private_dir "$LOCK_PARENT"; then
-    printf '[dotfiles-update] No private directory for the lock (%s is not owned by you or is writable by others); exiting.\n' "$LOCK_PARENT" >&2
-    exit 1
-  fi
-fi
-
-LOCK_DIR="$LOCK_PARENT/dotfiles-update.lock"
-LOCK_PID_FILE="$LOCK_DIR/pid"
-
-# A pre-existing lock that is symlinked, foreign-owned, or group/world-writable
-# must not be followed or reclaimed; exit 1 so launchd records the failure.
-# A lock owned by this user passes through to acquire_lock below, which
-# exits 0 if it is legitimately held and reclaims it if it is stale.
-if { [ -e "$LOCK_DIR" ] || [ -L "$LOCK_DIR" ]; } && ! private_dir "$LOCK_DIR"; then
-  printf '[dotfiles-update] Lock %s is unavailable or not owned by you; exiting.\n' "$LOCK_DIR" >&2
-  exit 1
-fi
-
-cleanup_lock() {
-  if [ "$(cat "$LOCK_PID_FILE" 2>/dev/null || true)" = "$$" ]; then
-    rm -rf "$LOCK_DIR"
-  fi
-}
-
-acquire_lock() {
-  if (umask 077; mkdir "$LOCK_DIR" 2>/dev/null); then
-    printf '%s\n' "$$" >"$LOCK_PID_FILE"
-    return 0
-  fi
-  local lock_pid
-  lock_pid="$(cat "$LOCK_PID_FILE" 2>/dev/null || true)"
-  if [ -n "$lock_pid" ] && kill -0 "$lock_pid" 2>/dev/null; then
-    printf '[dotfiles-update] Another update is already running (pid %s, %s); exiting.\n' "$lock_pid" "$LOCK_DIR"
-    return 1
-  fi
-  if [ -z "$lock_pid" ]; then
-    # No pid file yet: the holder may be between mkdir and writing it.
-    # Only reclaim a pid-less lock once it is old (holder died in window).
-    local now lock_mtime
-    now="$(date +%s)"
-    lock_mtime="$(stat -c %Y "$LOCK_DIR" 2>/dev/null || stat -f %m "$LOCK_DIR" 2>/dev/null || echo "$now")"
-    if [ "$((now - lock_mtime))" -lt 60 ]; then
-      printf '[dotfiles-update] Another update is starting (%s); exiting.\n' "$LOCK_DIR"
-      return 1
-    fi
-  fi
-  # Stale lock (dead pid, or pid-less and old): move it aside, then verify
-  # the directory we moved is the one judged stale (same inode, pid still
-  # dead/absent, pid-less moved lock still old). If a new owner legitimately
-  # acquired the lock in the meantime and we displaced it, restore its lock
-  # directory and exit instead of running concurrently with it.
-  local decided_inode
-  decided_inode="$(stat -c %i "$LOCK_DIR" 2>/dev/null || stat -f %i "$LOCK_DIR" 2>/dev/null || true)"
-  local stale_dir="$LOCK_DIR.stale.$$"
-  if ! mv "$LOCK_DIR" "$stale_dir" 2>/dev/null; then
-    printf '[dotfiles-update] Another update is already running (%s); exiting.\n' "$LOCK_DIR"
-    return 1
-  fi
-  local moved_pid moved_inode restore
-  moved_pid="$(cat "$stale_dir/pid" 2>/dev/null || true)"
-  moved_inode="$(stat -c %i "$stale_dir" 2>/dev/null || stat -f %i "$stale_dir" 2>/dev/null || true)"
-  restore=0
-  if [ -n "$decided_inode" ] && [ -n "$moved_inode" ] && [ "$moved_inode" != "$decided_inode" ]; then
-    restore=1
-  fi
-  if [ -n "$moved_pid" ] && kill -0 "$moved_pid" 2>/dev/null; then
-    restore=1
-  fi
-  if [ -z "$moved_pid" ] && [ "$restore" -eq 0 ]; then
-    local moved_mtime
-    moved_mtime="$(stat -c %Y "$stale_dir" 2>/dev/null || stat -f %m "$stale_dir" 2>/dev/null || echo 0)"
-    if [ "$(( $(date +%s) - moved_mtime ))" -lt 60 ]; then
-      restore=1
-    fi
-  fi
-  if [ "$restore" -eq 1 ]; then
-    if [ ! -e "$LOCK_DIR" ]; then
-      mv "$stale_dir" "$LOCK_DIR" 2>/dev/null || true
-    else
-      rm -rf "$stale_dir"
-    fi
-    printf '[dotfiles-update] Another update acquired the lock first (%s); exiting.\n' "$LOCK_DIR"
-    return 1
-  fi
-  rm -rf "$stale_dir"
-  if ! (umask 077; mkdir "$LOCK_DIR" 2>/dev/null); then
-    printf '[dotfiles-update] Another update won the lock race (%s); exiting.\n' "$LOCK_DIR"
-    return 1
-  fi
-  printf '%s\n' "$$" >"$LOCK_PID_FILE"
-  printf '[dotfiles-update] Reclaimed stale lock from pid %s (%s).\n' "${lock_pid:-unknown}" "$LOCK_DIR"
-}
-
-if ! acquire_lock; then
-  exit 0
-fi
-trap cleanup_lock EXIT
 
 log() {
   printf '[dotfiles-update %s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*"
@@ -158,12 +44,9 @@ log "Starting update..."
 
 if command -v chezmoi >/dev/null 2>&1; then
   log "Running chezmoi update..."
-  # Pull first without applying: ~/.grok/config.toml is a plain managed file,
-  # but grok writes runtime keys into it, so a normal apply prompts (and fails
-  # with no TTY under launchd) once it has changed since chezmoi last wrote it.
-  # Force-apply just that file, then apply everything else.
+  # grok writes runtime keys into ~/.grok/config.toml; force-apply it before
+  # the full apply so non-interactive runs (e.g. launchd) don't prompt.
   chezmoi update --keep-going --apply=false
-  mkdir -p "$HOME/.grok"
   chezmoi apply --force "$HOME/.grok/config.toml"
   chezmoi apply --keep-going
 else
@@ -172,8 +55,6 @@ else
 fi
 
 if command -v mise >/dev/null 2>&1; then
-  # Every tool is pinned in config (Renovate bumps the pins via PRs);
-  # `mise upgrade` here just ensures the pinned versions are installed.
   log "Upgrading mise tools to pinned versions..."
   mise upgrade --yes
   log "Pruning superseded mise tool versions..."
@@ -185,9 +66,7 @@ fi
 if [ "$RUN_BREW" -eq 1 ] && command -v brew >/dev/null 2>&1; then
   log "Updating Homebrew formulae and casks..."
   brew update
-  # --greedy: also upgrade auto_updates casks (e.g. grok-bot, mole-app), which
-  # plain `brew upgrade` skips; they otherwise stay outdated forever on headless
-  # Macs and make `brew bundle check` fail. Formulae (e.g. mise) upgrade either way.
+  # --greedy upgrades auto_updates casks too, keeping headless Macs in sync with brew bundle.
   brew upgrade --greedy
 fi
 

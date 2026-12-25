@@ -8,14 +8,12 @@ EXPECTED_TAILNET="willingham.io"
 export PATH="$HOME/.local/bin:$PATH"
 {{ template "mise-shims" . -}}
 
-{{ template "tailscale-bin" . -}}
+{{ template "tailscale-helpers" . -}}
 
 if [ -z "$TS_BIN" ]; then
   printf '[chezmoi] Tailscale CLI not found; skipping tailnet setup.\n'
   exit 0
 fi
-
-{{ template "tailscale-status" . -}}
 
 ts_state=""
 ts_tailnet=""
