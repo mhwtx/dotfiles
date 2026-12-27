@@ -19,6 +19,10 @@
     "onepassword-cli": {
       "defaultRegistryUrlTemplate": "https://app-updates.agilebits.com/product_history/CLI2",
       "format": "html"
+    },
+    "tailscale-pkgs": {
+      "defaultRegistryUrlTemplate": "https://pkgs.tailscale.com/stable/",
+      "format": "html"
     }
   },
   "packageRules": [
@@ -43,6 +47,18 @@
       ],
       "overrideDatasource": "custom.onepassword-cli",
       "extractVersion": "/op_darwin_arm64_v(?<version>.+)\\.zip$",
+      "minimumReleaseAge": null
+    },
+    {
+      "description": "tailscale git tags land before pkgs.tailscale.com publishes the macOS pkg that aqua downloads (v1.106.8 was tagged with no pkgs artifact); look up the pkgs stable page so only downloadable versions are proposed. No release timestamps exist, so exempt from minimumReleaseAge",
+      "matchManagers": [
+        "mise"
+      ],
+      "matchDepNames": [
+        "tailscale"
+      ],
+      "overrideDatasource": "custom.tailscale-pkgs",
+      "extractVersion": "Tailscale-(?<version>[0-9]+\\.[0-9]+\\.[0-9]+)-macos\\.pkg",
       "minimumReleaseAge": null
     },
     {

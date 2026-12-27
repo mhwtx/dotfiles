@@ -11,7 +11,7 @@ Repo conventions and invariants for `mhwtx/dotfiles` (chezmoi, **Apple Silicon m
 
 ## Package boundaries
 - **Homebrew (`private_dot_homebrew/Brewfile.tmpl`)**: handles shell/bootstrap (`fish`, `fisher`, `gh`, `mise`), macOS casks/fonts, and macOS-specific formulae. Drift checks must stay non-destructive (`brew bundle cleanup --taps --brews --casks </dev/null`).
-- **`mise` (`dot_config/mise/config.toml`)**: must stay plain TOML (never `.tmpl`) with pinned versions so Renovate (`.github/renovate.json`) can update it directly. Keep the `customDatasources` entries in `.github/renovate.json` for `1password-cli` and `grok` when editing pins. `chezmoi` itself is `mise`-managed; bootstrap removes `~/.local/bin/chezmoi` once `mise` installs `chezmoi`.
+- **`mise` (`dot_config/mise/config.toml`)**: must stay plain TOML (never `.tmpl`) with pinned versions so Renovate (`.github/renovate.json`) can update it directly. Keep the `customDatasources` entries in `.github/renovate.json` for `1password-cli`, `grok`, and `tailscale` when editing pins. `chezmoi` itself is `mise`-managed; bootstrap removes `~/.local/bin/chezmoi` once `mise` installs `chezmoi`.
 
 ## Bootstrap ordering & script conventions
 - `run_*` scripts live in `.chezmoiscripts/`.
