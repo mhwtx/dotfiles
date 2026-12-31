@@ -27,7 +27,7 @@ if ! apt-cache show hx >/dev/null 2>&1; then
   exit 1
 fi
 
-fish_candidate="$(apt-cache policy fish 2>/dev/null | awk '/Candidate:/ {print $2; exit}')"
+fish_candidate="$(LC_ALL=C apt-cache policy fish 2>/dev/null | awk '/Candidate:/ {print $2; exit}')"
 fish_major="${fish_candidate%%.*}"
 case "$fish_major" in
   ''|*[!0-9]*|[0-3])
