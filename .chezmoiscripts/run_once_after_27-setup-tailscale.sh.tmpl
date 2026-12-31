@@ -1,3 +1,9 @@
+{{- $profile := dig "profile" "interactive" . -}}
+{{- if eq $profile "pi" -}}
+#!/usr/bin/env bash
+# Raspberry Pi (pi) profile: Tailscale setup is macOS-only here; skipping.
+exit 0
+{{- else -}}
 #!/usr/bin/env bash
 
 set -euo pipefail
@@ -67,3 +73,4 @@ case "${choice:-s}" in
     printf '[chezmoi] Skipping Tailscale login for now.\n'
     ;;
 esac
+{{ end }}

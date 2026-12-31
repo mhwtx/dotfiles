@@ -1,20 +1,58 @@
 #!/usr/bin/env bash
-# fish_plugins sha256: {{ include "dot_config/fish/fish_plugins" | sha256sum }}
+{{- $profile := dig "profile" "interactive" . }}
+# fish_plugins sha256: {{ include "dot_config/fish/fish_plugins.tmpl" | sha256sum }}
 
 set -euo pipefail
 
 {{ template "brew-shellenv" . -}}
 
 FISH_BIN="$(command -v fish || true)"
+{{- if eq $profile "pi" }}
+
+if [ -n "$FISH_BIN" ]; then
+  fish_version="$("$FISH_BIN" --version 2>/dev/null || true)"
+  fish_major="$(printf '%s' "$fish_version" | sed -n 's/.*version \([0-9][0-9]*\)\..*/\1/p')"
+  if [ -z "$fish_major" ] || [ "$fish_major" -lt 4 ]; then
+    printf '[chezmoi] fish at %s (%s) is older than 4.0; managed fish plugins require Fish 4.0+ on Raspberry Pi. Install Fish 4+ so command -v fish resolves to it (see README), then re-run chezmoi apply.\n' "$FISH_BIN" "${fish_version:-unknown version}" >&2
+    exit 1
+  fi
+fi
+{{- end }}
 
 if [ -z "$FISH_BIN" ]; then
+{{- if eq $profile "pi" }}
+  printf '[chezmoi] fish not found; aborting fisher plugin sync on Raspberry Pi (install fish with apt, see README, then re-run chezmoi apply).\n' >&2
+  exit 1
+{{- else }}
   printf '[chezmoi] fish not found; aborting fisher plugin sync.\n' >&2
   exit 1
+{{- end }}
 fi
 
 if ! "$FISH_BIN" -c 'functions -q fisher' </dev/null >/dev/null 2>&1; then
+{{- if eq $profile "pi" }}
+  printf '[chezmoi] fisher not found; bootstrapping fisher (pinned download)...\n'
+  fisher_tmp="$(mktemp)"
+  if ! curl -fsSL "https://raw.githubusercontent.com/jorgebucaran/fisher/65805abcdc4d73294b1cf6c5700576b017c6121a/functions/fisher.fish" -o "$fisher_tmp" \
+    || ! printf '%s  %s\n' '6f53d49bed87e345f3c246a5e4781aa4f7bce3b7193995eacc56c14c1bbfcb6a' "$fisher_tmp" | sha256sum -c - >/dev/null 2>&1; then
+    printf '[chezmoi] fisher bootstrap download/checksum verification failed; aborting plugin sync (re-run chezmoi apply to retry).\n' >&2
+    rm -f "$fisher_tmp"
+    exit 1
+  fi
+  if ! "$FISH_BIN" -c "source $fisher_tmp && fisher install jorgebucaran/fisher" </dev/null; then
+    printf '[chezmoi] fisher bootstrap failed; aborting plugin sync (re-run chezmoi apply to retry).\n' >&2
+    rm -f "$fisher_tmp"
+    exit 1
+  fi
+  rm -f "$fisher_tmp"
+  if ! "$FISH_BIN" -c 'functions -q fisher' </dev/null >/dev/null 2>&1; then
+    printf '[chezmoi] fisher still not available after bootstrap; aborting plugin sync (re-run chezmoi apply to retry).\n' >&2
+    exit 1
+  fi
+{{- else }}
   printf '[chezmoi] fisher not found in fish; aborting plugin sync.\n' >&2
   exit 1
+{{- end }}
 fi
 
 printf '[chezmoi] Syncing fish plugins via fisher...\n'

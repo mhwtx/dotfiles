@@ -1,8 +1,28 @@
-{{- if ne .chezmoi.os "darwin" -}}
-{{-   fail (printf "unsupported platform %s (expected darwin)" .chezmoi.os) -}}
+{{- if not (or (eq .chezmoi.os "darwin") (eq .chezmoi.os "linux")) -}}
+{{-   fail (printf "unsupported platform %s (expected darwin or linux/arm64)" .chezmoi.os) -}}
 {{- end -}}
 {{- $profileChoices := list "interactive" "headless" -}}
-{{- $profile := promptChoiceOnce . "profile" "Machine profile" $profileChoices "interactive" -}}
+{{- $defaultProfile := "interactive" -}}
+{{- if eq .chezmoi.os "linux" -}}
+{{-   $profileChoices = list "pi" -}}
+{{-   $defaultProfile = "pi" -}}
+{{- end -}}
+{{- $profile := promptChoiceOnce . "profile" "Machine profile" $profileChoices $defaultProfile -}}
+{{- if eq .chezmoi.os "linux" -}}
+{{-   if ne .chezmoi.arch "arm64" -}}
+{{-     fail (printf "unsupported platform %s/%s (profile %q requires linux/arm64, e.g. 64-bit Raspberry Pi OS)" .chezmoi.os .chezmoi.arch $profile) -}}
+{{-   end -}}
+{{-   if ne $profile "pi" -}}
+{{-     fail (printf "invalid profile %q for linux/arm64 (expected \"pi\")" $profile) -}}
+{{-   end -}}
+{{- else -}}
+{{-   if eq $profile "pi" -}}
+{{-     fail "profile \"pi\" requires linux/arm64 (Raspberry Pi OS); use \"interactive\" or \"headless\" on darwin" -}}
+{{-   end -}}
+{{-   if not (has $profile (list "interactive" "headless")) -}}
+{{-     fail (printf "invalid profile %q (expected \"interactive\" or \"headless\")" $profile) -}}
+{{-   end -}}
+{{- end -}}
 
 [data]
     profile = {{ $profile | quote }}

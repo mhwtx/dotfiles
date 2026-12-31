@@ -1,0 +1,53 @@
+{{- $profile := dig "profile" "interactive" . -}}
+{{- if eq $profile "pi" -}}
+#!/usr/bin/env bash
+# Raspberry Pi (pi) profile: install basic packages with apt (Debian-based Raspberry Pi OS).
+
+set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive
+
+if [ "$(id -u)" -ne 0 ]; then
+  if ! command -v sudo >/dev/null 2>&1; then
+    printf '[chezmoi] Installing Raspberry Pi packages needs root, but sudo was not found. Re-run as root or install sudo first.\n' >&2
+    exit 1
+  fi
+  apt_get() { sudo apt-get "$@"; }
+else
+  apt_get() { apt-get "$@"; }
+fi
+
+printf '[chezmoi] Updating apt package lists...\n'
+apt_get update
+
+# Bookworm does not package Helix (hx) and ships Fish 3.6, but the managed
+# fish plugins require Fish 4.0+; fail clearly instead of a cryptic apt error.
+if ! apt-cache show hx >/dev/null 2>&1; then
+  printf '[chezmoi] The hx (Helix) package is not available in this release'\''s apt repositories.\n' >&2
+  printf '[chezmoi] Use a Trixie-based Raspberry Pi OS image (Bookworm does not package Helix and ships Fish 3.6; managed fish plugins require Fish 4.0+).\n' >&2
+  exit 1
+fi
+
+fish_candidate="$(LC_ALL=C apt-cache policy fish 2>/dev/null | awk '/Candidate:/ {print $2; exit}')"
+fish_major="${fish_candidate%%.*}"
+case "$fish_major" in
+  ''|*[!0-9]*|[0-3])
+    printf '[chezmoi] apt offers fish %s, but the managed fish plugins require Fish 4.0+.\n' "${fish_candidate:-unknown}" >&2
+    printf '[chezmoi] Use a Trixie-based Raspberry Pi OS image (Bookworm ships Fish 3.6).\n' >&2
+    exit 1
+    ;;
+esac
+
+packages=(fish hx fzf zoxide)
+if apt-cache show eza >/dev/null 2>&1; then
+  packages+=(eza)
+else
+  printf '[chezmoi] eza is not available in apt repositories; skipping it (ls falls back to the system ls).\n'
+fi
+
+printf '[chezmoi] Installing Raspberry Pi packages: %s...\n' "${packages[*]}"
+apt_get install -y --no-install-recommends "${packages[@]}"
+{{- else -}}
+#!/usr/bin/env bash
+# Raspberry Pi (pi) profile only; skipping on macOS.
+exit 0
+{{- end -}}

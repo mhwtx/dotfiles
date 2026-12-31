@@ -1,0 +1,8 @@
+{{- $profile := dig "profile" "interactive" . -}}
+plttn/tide@v7
+novaviper/fycu
+{{- if eq $profile "pi" }}
+patrickf1/fzf.fish@v11.2
+{{- else }}
+patrickf1/fzf.fish
+{{- end }}

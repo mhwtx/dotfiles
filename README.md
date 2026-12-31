@@ -1,6 +1,6 @@
 # dotfiles
 
-My **Apple Silicon (`arm64`) macOS-only** dotfiles, managed with [chezmoi](https://www.chezmoi.io/). Built to take a brand-new MacBook or headless Mac mini / Mac Studio from out of the box to ready in one command. Not intended or tested for Linux or Windows.
+My dotfiles, managed with [chezmoi](https://www.chezmoi.io/): **Apple Silicon (`arm64`) macOS** plus a basic **Raspberry Pi OS 64-bit** profile. Built to take a brand-new MacBook or headless Mac mini / Mac Studio from out of the box to ready in one command. Not intended or tested for Windows or other Linux distros.
 
 ## Setting up a new Mac
 
@@ -26,6 +26,19 @@ If you want to switch a machine's profile later:
 chezmoi init --prompt && chezmoi apply
 ```
 
+## Setting up a Raspberry Pi
+
+For a Pi running 64-bit Raspberry Pi OS (Debian-based), everything installs from this one command — the `pi` profile installs `fish`, `hx` (Helix), `fzf`, and `zoxide` (plus `eza` where available) with `apt`, applies the fish/Helix configs, and bootstraps `fisher` + plugins:
+
+```sh
+sh -c "$(curl -fsLS https://get.chezmoi.io/lb)" -- init --apply mhwtx --promptChoice "Machine profile=pi"
+```
+
+- `apt` runs via `sudo`, so you may be prompted for your password (passwordless sudo or running as root avoids the prompt). Debian packages Helix as `hx`; the fish config accepts either `hx` or `helix` as `EDITOR`.
+- Trixie-based images are supported. Bookworm doesn't package Helix and ships Fish 3.6 (the managed `fzf.fish` requires Fish 4.0+), so apply stops with a clear error there — use a Trixie-based image.
+- The `pi` profile installs only the fish and Helix configs (plus `.hushlogin`): no Homebrew, mise, or macOS scripts run, and fish becomes your login shell on first apply. On `pi`, `fzf.fish` is pinned to v11.2 because Debian's fzf (0.60) is too old for upstream v12 (needs 0.66+).
+- Enable SSH in Raspberry Pi Imager settings or `raspi-config` if you want to reach the Pi remotely.
+
 ## How things are organized
 
 - **Homebrew** handles the shell, macOS apps/fonts, and the bootstrap layer. Edit `private_dot_homebrew/Brewfile.tmpl`.
@@ -40,6 +53,7 @@ Run `dotfiles-update` on any machine (pass `--no-brew` to skip Homebrew). It run
 
 - In **interactive fish shells** (on any profile), `fish` checks upstream in the background once a day with no startup delay and offers to run `dotfiles-update` when new commits are waiting.
 - On **headless** Macs, a `launchd` agent runs `dotfiles-update` daily at 4:00 AM and logs to `~/Library/Logs/dotfiles-update.log`.
+- On a **Raspberry Pi** (`pi`), run `chezmoi update` manually (and `sudo apt upgrade` for packages); there is no `dotfiles-update` script or scheduled updater on `pi` yet, and the fish update check falls back to `chezmoi update`.
 
 To check for or clean up Homebrew packages installed outside the Brewfile:
 

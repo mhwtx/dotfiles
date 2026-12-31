@@ -1,14 +1,31 @@
 #!/usr/bin/env bash
+{{- $profile := dig "profile" "interactive" . }}
 
 set -euo pipefail
 
 {{ template "brew-shellenv" . -}}
 
 FISH_BIN="$(command -v fish || true)"
+{{- if eq $profile "pi" }}
+
+if [ -n "$FISH_BIN" ]; then
+  fish_version="$("$FISH_BIN" --version 2>/dev/null || true)"
+  fish_major="$(printf '%s' "$fish_version" | sed -n 's/.*version \([0-9][0-9]*\)\..*/\1/p')"
+  if [ -z "$fish_major" ] || [ "$fish_major" -lt 4 ]; then
+    printf '[chezmoi] fish at %s (%s) is older than 4.0; managed fish plugins require Fish 4.0+ on Raspberry Pi. Install Fish 4+ so command -v fish resolves to it (see README), then re-run chezmoi apply.\n' "$FISH_BIN" "${fish_version:-unknown version}" >&2
+    exit 1
+  fi
+fi
+{{- end }}
 
 if [ -z "$FISH_BIN" ]; then
+{{- if eq $profile "pi" }}
+  printf '[chezmoi] fish not found; aborting login shell setup on Raspberry Pi (install fish with apt, see README, then re-run chezmoi apply).\n' >&2
+  exit 1
+{{- else }}
   printf '[chezmoi] fish not found; aborting login shell setup.\n' >&2
   exit 1
+{{- end }}
 fi
 
 if ! grep -qxF "$FISH_BIN" /etc/shells; then
@@ -17,7 +34,11 @@ if ! grep -qxF "$FISH_BIN" /etc/shells; then
 fi
 
 CURRENT_USER="${USER:-$(id -un)}"
+{{- if eq $profile "pi" }}
+CURRENT_SHELL="$(getent passwd "$CURRENT_USER" | cut -d: -f7)"
+{{- else }}
 CURRENT_SHELL="$(dscl . -read "/Users/$CURRENT_USER" UserShell | awk '{print $2}')"
+{{- end }}
 
 if [ "$CURRENT_SHELL" != "$FISH_BIN" ]; then
   printf '[chezmoi] Setting login shell to %s (was %s)...\n' "$FISH_BIN" "$CURRENT_SHELL"
