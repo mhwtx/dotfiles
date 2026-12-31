@@ -1,3 +1,9 @@
+{{- $profile := dig "profile" "interactive" . -}}
+{{- if eq $profile "pi" -}}
+#!/usr/bin/env bash
+# Raspberry Pi (pi) profile: GitHub auth/credential setup is not managed on pi (no .gitconfig); skipping.
+exit 0
+{{- else -}}
 #!/usr/bin/env bash
 {{- $profile := dig "profile" "interactive" . }}
 # profile: {{ $profile }}
@@ -29,7 +35,7 @@ if [ ! -t 0 ] || [ ! -t 1 ]; then
 fi
 
 printf '[chezmoi] Authenticating GitHub CLI (helps mise avoid GitHub API rate limits)...\n'
-{{- if or (eq $profile "headless") (eq $profile "pi") }}
+{{- if eq $profile "headless" }}
 if GH_BROWSER=true gh auth login --hostname github.com --git-protocol https --web; then
   gh auth setup-git --hostname github.com || true
 else
@@ -42,3 +48,4 @@ else
   printf '[chezmoi] Warning: gh auth login did not complete; continuing bootstrap.\n' >&2
 fi
 {{- end }}
+{{ end }}

@@ -13,7 +13,7 @@ Repo conventions and invariants for `mhwtx/dotfiles` (chezmoi, **Apple Silicon (
 ## Package boundaries
 - **Homebrew (`private_dot_homebrew/Brewfile.tmpl`)**: handles shell/bootstrap (`fish`, `fisher`, `gh`, `mise`), macOS casks/fonts, and macOS-specific formulae. Drift checks must stay non-destructive (`brew bundle cleanup --taps --brews --casks </dev/null`).
 - **`mise` (`dot_config/mise/config.toml`)**: must stay plain TOML (never `.tmpl`) with pinned versions so Renovate (`.github/renovate.json`) can update it directly. Keep the `customDatasources` entries in `.github/renovate.json` for `1password-cli`, `grok`, and `tailscale` when editing pins. `chezmoi` itself is `mise`-managed; bootstrap removes `~/.local/bin/chezmoi` once `mise` installs `chezmoi`.
-- **Raspberry Pi (`pi`)**: no package-manager automation. `fish`/`helix`/`fzf`/`zoxide`/`eza` come from Debian `apt`, installed manually per `README.md` (the `helix` binary may be `helix` or `hx` depending on the Debian release — fish config handles both). The only auto-bootstrap on `pi` is `fisher` in `run_onchange_after_40-install-fish-plugins.sh.tmpl` when missing.
+- **Raspberry Pi (`pi`)**: no package-manager automation. `fish`/`hx`/`fzf`/`zoxide`/`eza` come from Debian `apt` (Trixie; Bookworm doesn't package Helix), installed manually per `README.md` — fish config accepts either `hx` or `helix` as `EDITOR`, and `fzf.fish` is pinned to v11.2 on `pi` (Debian fzf 0.60 < upstream v12's 0.66+ requirement). The only auto-bootstrap on `pi` is `fisher` in `run_onchange_after_40-install-fish-plugins.sh.tmpl` when missing (pinned commit + sha256-verified download).
 
 ## Bootstrap ordering & script conventions
 - `run_*` scripts live in `.chezmoiscripts/`.
@@ -21,7 +21,7 @@ Repo conventions and invariants for `mhwtx/dotfiles` (chezmoi, **Apple Silicon (
 - `op`, `tailscale`, and `jq` are installed by `mise` (`20-`), so scripts using them (`25-`, `27-`, `90-`) must run *after* `20-` and load `mise activate bash --shims`.
 - Never put unguarded `onepasswordRead` calls in target templates or blocking interactive prompts in non-TTY runs; a brand-new Mac must finish `chezmoi init --apply mhwtx` cleanly without pre-existing auth.
 - Shared bash preambles/helpers live in `.chezmoitemplates/` (`brew-shellenv`, `mise-shims`, `op-is-configured`, `tailscale-helpers`); edit there, not per-script copies.
-- On `pi`, macOS `run_*` scripts must render to a no-op or warn-and-skip with `exit 0` — never `exit 1` for missing macOS-only tools. `dotfiles-update` is not installed on `pi` (the fish update check falls back to `chezmoi update`); do not port the shared Mac script for `pi` without re-checking its `lockf` semantics.
+- On `pi`, macOS-only `run_*` scripts must render to a no-op; scripts with real Pi work (`30-` fish shell, `40-` fish plugins) must `exit 1` when their prerequisites are missing so chezmoi retries them on the next apply — never `exit 0`-skip, which would be recorded as handled. `dotfiles-update` is not installed on `pi` (the fish update check falls back to `chezmoi update`); do not port the shared Mac script for `pi` without re-checking its `lockf` semantics.
 
 ## Permissions, hygiene & exclusions
 - Keep `private_` prefixes on `private_dot_homebrew`, `private_dot_ssh`, and `private_Library` so chezmoi matches `0700` directory modes (and `0600` on SSH files).

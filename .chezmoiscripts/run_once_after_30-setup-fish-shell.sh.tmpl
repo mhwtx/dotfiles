@@ -9,8 +9,8 @@ FISH_BIN="$(command -v fish || true)"
 
 if [ -z "$FISH_BIN" ]; then
 {{- if eq $profile "pi" }}
-  printf '[chezmoi] fish not found; skipping login shell setup on Raspberry Pi (install fish with apt, see README).\n' >&2
-  exit 0
+  printf '[chezmoi] fish not found; aborting login shell setup on Raspberry Pi (install fish with apt, see README, then re-run chezmoi apply).\n' >&2
+  exit 1
 {{- else }}
   printf '[chezmoi] fish not found; aborting login shell setup.\n' >&2
   exit 1
