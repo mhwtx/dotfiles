@@ -3,7 +3,7 @@
 antigravity-cli = "1.6.5"
 bat = "0.27.0"
 bun = "1.5.0"
-chezmoi = "2.75.0"
+chezmoi = "2.75.1"
 cilium-cli = "0.20.3"
 cmake = "4.5.2"
 codex = "0.180.0"
