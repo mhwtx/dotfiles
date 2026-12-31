@@ -28,15 +28,16 @@ chezmoi init --prompt && chezmoi apply
 
 ## Setting up a Raspberry Pi
 
-For a Pi running current 64-bit Raspberry Pi OS (Trixie-based, Debian 13), install the basic packages first. Debian packages Helix as `hx`; the fish config accepts either `hx` or `helix` as `EDITOR`:
+For a Pi running 64-bit Raspberry Pi OS (Debian-based), everything installs from this one command — the `pi` profile installs `fish`, `hx` (Helix), `fzf`, and `zoxide` (plus `eza` where available) with `apt`, applies the fish/Helix configs, and bootstraps `fisher` + plugins:
 
 ```sh
-sudo apt update && sudo apt install -y fish hx fzf zoxide
-sh -c "$(curl -fsLS https://get.chezmoi.io/lb)" -- init --apply mhwtx \
-  --promptChoice "Machine profile=pi"
+sh -c "$(curl -fsLS https://get.chezmoi.io/lb)" -- init --apply mhwtx --promptChoice "Machine profile=pi"
 ```
 
-Add `eza` too if your release has it (`sudo apt install -y eza`); without it, `ls` falls back to the system `ls`. On older Bookworm-based images, Helix isn't packaged in the default repositories and Fish is 3.6 (the managed `fzf.fish` requires Fish 4.0+) — install Fish 4+ and Helix separately (for example with mise) and make sure `command -v fish` and `fish --version` resolve to Fish 4+ before applying (the bootstrap hooks refuse older Fish on `pi`), or use a Trixie-based image. The `pi` profile installs only the fish and Helix configs (plus `.hushlogin`): no Homebrew, mise, or macOS scripts run, and fish becomes your login shell on first apply. `fisher` and the fish plugins (Tide prompt, `fzf.fish`) bootstrap automatically if `fisher` is missing — on `pi`, `fzf.fish` is pinned to v11.2 because Debian's fzf (0.60) is too old for upstream v12 (needs 0.66+). Enable SSH in Raspberry Pi Imager settings or `raspi-config` if you want to reach the Pi remotely.
+- `apt` runs via `sudo`, so you may be prompted for your password (passwordless sudo or running as root avoids the prompt). Debian packages Helix as `hx`; the fish config accepts either `hx` or `helix` as `EDITOR`.
+- Trixie-based images are supported. Bookworm doesn't package Helix and ships Fish 3.6 (the managed `fzf.fish` requires Fish 4.0+), so apply stops with a clear error there — use a Trixie-based image.
+- The `pi` profile installs only the fish and Helix configs (plus `.hushlogin`): no Homebrew, mise, or macOS scripts run, and fish becomes your login shell on first apply. On `pi`, `fzf.fish` is pinned to v11.2 because Debian's fzf (0.60) is too old for upstream v12 (needs 0.66+).
+- Enable SSH in Raspberry Pi Imager settings or `raspi-config` if you want to reach the Pi remotely.
 
 ## How things are organized
 
