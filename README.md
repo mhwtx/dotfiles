@@ -1,6 +1,6 @@
 # dotfiles
 
-My **Apple Silicon (`arm64`) macOS-only** dotfiles, managed with [chezmoi](https://www.chezmoi.io/). Built to take a brand-new MacBook or headless Mac mini / Mac Studio from out of the box to ready in one command. Not intended or tested for Linux or Windows.
+My dotfiles, managed with [chezmoi](https://www.chezmoi.io/): **Apple Silicon (`arm64`) macOS** plus a basic **Raspberry Pi OS 64-bit** profile. Built to take a brand-new MacBook or headless Mac mini / Mac Studio from out of the box to ready in one command. Not intended or tested for Windows or other Linux distros.
 
 ## Setting up a new Mac
 
@@ -26,6 +26,18 @@ If you want to switch a machine's profile later:
 chezmoi init --prompt && chezmoi apply
 ```
 
+## Setting up a Raspberry Pi
+
+For a Pi running 64-bit Raspberry Pi OS (Debian-based), install the basic packages first. `helix` provides either the `helix` or `hx` binary depending on the release — the fish config handles both:
+
+```sh
+sudo apt update && sudo apt install -y fish helix fzf zoxide
+sh -c "$(curl -fsLS https://get.chezmoi.io/lb)" -- init --apply mhwtx \
+  --promptChoice "Machine profile=pi"
+```
+
+Add `eza` too if your release has it (`sudo apt install -y eza`); without it, `ls` falls back to the system `ls`. The `pi` profile installs only the fish and Helix configs (plus `.hushlogin`): no Homebrew, mise, or macOS scripts run, and fish becomes your login shell on first apply. `fisher` and the fish plugins (Tide prompt, `fzf.fish`) bootstrap automatically if `fisher` is missing. Enable SSH in Raspberry Pi Imager settings or `raspi-config` if you want to reach the Pi remotely.
+
 ## How things are organized
 
 - **Homebrew** handles the shell, macOS apps/fonts, and the bootstrap layer. Edit `private_dot_homebrew/Brewfile.tmpl`.
@@ -40,6 +52,7 @@ Run `dotfiles-update` on any machine (pass `--no-brew` to skip Homebrew). It run
 
 - In **interactive fish shells** (on any profile), `fish` checks upstream in the background once a day with no startup delay and offers to run `dotfiles-update` when new commits are waiting.
 - On **headless** Macs, a `launchd` agent runs `dotfiles-update` daily at 4:00 AM and logs to `~/Library/Logs/dotfiles-update.log`.
+- On a **Raspberry Pi** (`pi`), run `chezmoi update` manually (and `sudo apt upgrade` for packages); there is no `dotfiles-update` script or scheduled updater on `pi` yet, and the fish update check falls back to `chezmoi update`.
 
 To check for or clean up Homebrew packages installed outside the Brewfile:
 

@@ -26,7 +26,7 @@ if [ ! -t 0 ] || [ ! -t 1 ]; then
 fi
 
 printf '\n[chezmoi] 1Password CLI (op) is not configured yet.\n'
-{{- if eq $profile "headless" }}
+{{- if or (eq $profile "headless") (eq $profile "pi") }}
 printf '  [m] Add account manually via CLI ("op account add")\n'
 printf '  [s] Skip for now — or set OP_SERVICE_ACCOUNT_TOKEN later (default)\n'
 read -r -p 'Choose [m/S]: ' choice || true

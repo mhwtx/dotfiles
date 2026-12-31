@@ -29,7 +29,7 @@ if [ ! -t 0 ] || [ ! -t 1 ]; then
 fi
 
 printf '[chezmoi] Authenticating GitHub CLI (helps mise avoid GitHub API rate limits)...\n'
-{{- if eq $profile "headless" }}
+{{- if or (eq $profile "headless") (eq $profile "pi") }}
 if GH_BROWSER=true gh auth login --hostname github.com --git-protocol https --web; then
   gh auth setup-git --hostname github.com || true
 else

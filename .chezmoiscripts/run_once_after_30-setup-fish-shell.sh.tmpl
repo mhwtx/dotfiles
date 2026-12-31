@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+{{- $profile := dig "profile" "interactive" . }}
 
 set -euo pipefail
 
@@ -7,8 +8,13 @@ set -euo pipefail
 FISH_BIN="$(command -v fish || true)"
 
 if [ -z "$FISH_BIN" ]; then
+{{- if eq $profile "pi" }}
+  printf '[chezmoi] fish not found; skipping login shell setup on Raspberry Pi (install fish with apt, see README).\n' >&2
+  exit 0
+{{- else }}
   printf '[chezmoi] fish not found; aborting login shell setup.\n' >&2
   exit 1
+{{- end }}
 fi
 
 if ! grep -qxF "$FISH_BIN" /etc/shells; then
@@ -17,7 +23,11 @@ if ! grep -qxF "$FISH_BIN" /etc/shells; then
 fi
 
 CURRENT_USER="${USER:-$(id -un)}"
+{{- if eq $profile "pi" }}
+CURRENT_SHELL="$(getent passwd "$CURRENT_USER" | cut -d: -f7)"
+{{- else }}
 CURRENT_SHELL="$(dscl . -read "/Users/$CURRENT_USER" UserShell | awk '{print $2}')"
+{{- end }}
 
 if [ "$CURRENT_SHELL" != "$FISH_BIN" ]; then
   printf '[chezmoi] Setting login shell to %s (was %s)...\n' "$FISH_BIN" "$CURRENT_SHELL"

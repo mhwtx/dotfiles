@@ -1,3 +1,9 @@
+{{- $profile := dig "profile" "interactive" . -}}
+{{- if eq $profile "pi" -}}
+#!/usr/bin/env bash
+# Raspberry Pi (pi) profile: Xcode Command Line Tools are macOS-only; skipping.
+exit 0
+{{- else -}}
 #!/usr/bin/env bash
 
 set -euo pipefail
@@ -40,3 +46,4 @@ if ! xcode-select -p >/dev/null 2>&1 && [ -d /Library/Developer/CommandLineTools
 fi
 
 xcode-select -p >/dev/null 2>&1
+{{ end }}

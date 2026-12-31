@@ -1,3 +1,9 @@
+{{- $profile := dig "profile" "interactive" . -}}
+{{- if eq $profile "pi" -}}
+#!/usr/bin/env bash
+# Raspberry Pi (pi) profile: Homebrew is not used on linux/arm64; skipping.
+exit 0
+{{- else -}}
 #!/usr/bin/env bash
 {{- $profile := dig "profile" "interactive" . }}
 # profile: {{ $profile }}
@@ -48,3 +54,4 @@ if [ "$cleanup_status" -ne 0 ]; then
     exit 1
   fi
 fi
+{{ end }}

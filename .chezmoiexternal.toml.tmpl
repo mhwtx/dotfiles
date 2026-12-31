@@ -1,5 +1,8 @@
+{{- $profile := dig "profile" "interactive" . -}}
+{{- if ne $profile "pi" -}}
 # Ghostty custom app icon (refreshed weekly on chezmoi update/apply).
 [".config/ghostty/icons/ghostty-tile-graphite-dark.icns"]
     type = "file"
     url = "https://raw.githubusercontent.com/lukejanicke/ghostty-app-icons/main/icons/tile/ghostty-tile-graphite-dark.icns"
     refreshPeriod = "168h"
+{{- end -}}

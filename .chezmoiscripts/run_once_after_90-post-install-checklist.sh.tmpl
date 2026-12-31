@@ -18,7 +18,7 @@ if command -v op >/dev/null 2>&1; then
   if op_is_configured; then
     printf '  [x] 1Password CLI (op)\n'
   else
-{{- if eq $profile "headless" }}
+{{- if or (eq $profile "headless") (eq $profile "pi") }}
     printf '  [ ] 1Password CLI: sign in with "op account add" or set OP_SERVICE_ACCOUNT_TOKEN\n'
 {{- else }}
     printf '  [ ] 1Password: open app -> Settings -> Developer -> enable CLI & SSH Agent\n'
@@ -30,7 +30,7 @@ fi
 if ssh-add -l >/dev/null 2>&1; then
   printf '  [x] SSH agent has keys loaded\n'
 else
-{{- if eq $profile "headless" }}
+{{- if or (eq $profile "headless") (eq $profile "pi") }}
   printf '  [ ] SSH keys: configure SSH agent forwarding or add keys if needed\n'
 {{- else }}
   printf '  [ ] SSH keys: enable 1Password SSH Agent (or add keys) for git over SSH\n'
@@ -42,7 +42,7 @@ if command -v gh >/dev/null 2>&1; then
   if gh auth status --hostname github.com >/dev/null 2>&1; then
     printf '  [x] GitHub CLI (gh)\n'
   else
-{{- if eq $profile "headless" }}
+{{- if or (eq $profile "headless") (eq $profile "pi") }}
     printf '  [ ] GitHub CLI: run "GH_BROWSER=true gh auth login --hostname github.com --git-protocol https --web && gh auth setup-git"\n'
 {{- else }}
     printf '  [ ] GitHub CLI: run "gh auth login --hostname github.com --git-protocol ssh --skip-ssh-key --web && gh auth setup-git"\n'
