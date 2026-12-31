@@ -6,6 +6,17 @@ set -euo pipefail
 {{ template "brew-shellenv" . -}}
 
 FISH_BIN="$(command -v fish || true)"
+{{- if eq $profile "pi" }}
+
+if [ -n "$FISH_BIN" ]; then
+  fish_version="$("$FISH_BIN" --version 2>/dev/null || true)"
+  fish_major="$(printf '%s' "$fish_version" | sed -n 's/.*version \([0-9][0-9]*\)\..*/\1/p')"
+  if [ -z "$fish_major" ] || [ "$fish_major" -lt 4 ]; then
+    printf '[chezmoi] fish at %s (%s) is older than 4.0; managed fish plugins require Fish 4.0+ on Raspberry Pi. Install Fish 4+ so command -v fish resolves to it (see README), then re-run chezmoi apply.\n' "$FISH_BIN" "${fish_version:-unknown version}" >&2
+    exit 1
+  fi
+fi
+{{- end }}
 
 if [ -z "$FISH_BIN" ]; then
 {{- if eq $profile "pi" }}
