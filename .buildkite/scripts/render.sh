@@ -113,6 +113,30 @@ for script in "$src_copy"/.chezmoiscripts/run_*.sh.tmpl "$src_copy"/dot_local/bi
   shellcheck "$rendered"
 done
 
+# Regression test: the pi apt bootstrap runs in the after_ phase, so its failure
+# must not block config files. Stub sudo/apt-get/apt-cache (and fish/curl) to
+# fail, apply with scripts enabled under simulated linux/arm64, and assert the
+# fish/Helix configs and .hushlogin landed despite the non-zero exit. The
+# restricted PATH also keeps host-only tools (e.g. orbctl) out of the apply.
+stub_bin="$work_dir/stub-bin"
+mkdir -p "$stub_bin"
+for stub in sudo apt-get apt-cache curl fish; do
+  printf '#!/bin/sh\nexit 1\n' > "$stub_bin/$stub"
+  chmod +x "$stub_bin/$stub"
+done
+apt_failure_dest="$work_dir/dest-pi-apt-failure"
+mkdir -p "$apt_failure_dest"
+if HOME="$apt_failure_dest" PATH="$stub_bin:/usr/bin:/bin" "$chezmoi_bin" apply \
+     --source "$src_copy" --destination "$apt_failure_dest" --config "$pi_cfg" \
+     --override-data "$linux_override" </dev/null >"$work_dir/pi-apt-failure.log" 2>&1; then
+  printf 'Expected pi apply with failing apt stubs to exit non-zero.\n' >&2
+  exit 1
+fi
+test -f "$apt_failure_dest/.config/fish/config.fish"
+test -f "$apt_failure_dest/.config/helix/config.toml"
+test -f "$apt_failure_dest/.hushlogin"
+printf 'Pi apt-failure regression test passed: configs written despite apt bootstrap failure.\n'
+
 # Invalid (os, arch, profile) combinations must fail cleanly.
 if "$chezmoi_bin" execute-template --init --source "$src_copy" --config "$empty_cfg" \
      --override-data '{"chezmoi":{"os":"linux","arch":"amd64"}}' \
