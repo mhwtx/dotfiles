@@ -1,9 +1,3 @@
-{{- $profile := dig "profile" "interactive" . -}}
-{{- if eq $profile "pi" -}}
-#!/usr/bin/env bash
-# Raspberry Pi (pi) profile: launchd is macOS-only; skipping.
-exit 0
-{{- else -}}
 #!/usr/bin/env bash
 {{- $profile := dig "profile" "interactive" . }}
 # profile: {{ $profile }}
@@ -74,4 +68,3 @@ fi
 
 printf '[chezmoi] Reloading LaunchAgent %s in %s...\n' "$LABEL" "$DOMAIN"
 launchctl bootstrap "$DOMAIN" "$PLIST"
-{{ end }}

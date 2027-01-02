@@ -1,9 +1,3 @@
-{{- $profile := dig "profile" "interactive" . -}}
-{{- if eq $profile "pi" -}}
-#!/usr/bin/env bash
-# Raspberry Pi (pi) profile: GitHub auth/credential setup is not managed on pi (no .gitconfig); skipping.
-exit 0
-{{- else -}}
 #!/usr/bin/env bash
 {{- $profile := dig "profile" "interactive" . }}
 # profile: {{ $profile }}
@@ -48,4 +42,3 @@ else
   printf '[chezmoi] Warning: gh auth login did not complete; continuing bootstrap.\n' >&2
 fi
 {{- end }}
-{{ end }}

@@ -1,14 +1,10 @@
+{{- if ne .chezmoi.os "darwin" -}}
+{{-   fail (printf "unsupported platform %s (expected darwin)" .chezmoi.os) -}}
+{{- end -}}
 {{- $profile := dig "profile" "interactive" . -}}
-{{- if eq $profile "pi" -}}
-# Managed by chezmoi (private_dot_homebrew/Brewfile.tmpl) — profile: pi
-# Homebrew is not used on Raspberry Pi (linux/arm64); this file is ignored on pi.
-{{- else -}}
-{{-   if ne .chezmoi.os "darwin" -}}
-{{-     fail (printf "unsupported platform %s (expected darwin)" .chezmoi.os) -}}
-{{-   end -}}
-{{-   if not (has $profile (list "interactive" "headless")) -}}
-{{-     fail (printf "invalid chezmoi profile %q (expected \"interactive\", \"headless\", or \"pi\")" $profile) -}}
-{{-   end -}}
+{{- if not (has $profile (list "interactive" "headless")) -}}
+{{-   fail (printf "invalid chezmoi profile %q (expected \"interactive\" or \"headless\")" $profile) -}}
+{{- end -}}
 # Managed by chezmoi (private_dot_homebrew/Brewfile.tmpl) — profile: {{ $profile }}
 # Do not edit directly; edit private_dot_homebrew/Brewfile.tmpl and run `chezmoi apply`.
 brew "btop"
@@ -38,4 +34,3 @@ cask "spotify"
 cask "tinycast"
 cask "webull"
 {{-   end }}
-{{ end }}

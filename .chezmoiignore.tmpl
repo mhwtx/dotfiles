@@ -6,13 +6,3 @@ README.md
 {{- if ne $profile "headless" }}
 Library/LaunchAgents/io.willingham.dotfiles-update.plist
 {{- end }}
-{{- if eq $profile "pi" }}
-.homebrew
-.config/ghostty
-.config/mise
-.grok
-.zprofile
-.gitconfig
-.ssh
-.local/bin/dotfiles-update
-{{- end }}
