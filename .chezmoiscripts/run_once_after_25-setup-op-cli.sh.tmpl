@@ -39,7 +39,7 @@ case "${choice:-s}" in
     ;;
 esac
 {{- else }}
-printf '  [a] Open 1Password app (QR sign-in from iPhone -> Settings -> Developer -> enable CLI & SSH Agent)\n'
+printf '  [a] Open 1Password app (QR sign-in from iPhone -> Settings -> Developer -> enable CLI integration)\n'
 printf '  [m] Add account manually via CLI ("op account add")\n'
 printf '  [s] Skip for now (default)\n'
 read -r -p 'Choose [a/m/S]: ' choice || true

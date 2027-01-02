@@ -8,4 +8,7 @@ Host *
 	AddKeysToAgent yes
 	IgnoreUnknown UseKeychain
 	UseKeychain yes
+{{- $kex := output "sh" "-c" "ssh -Q kex 2>/dev/null || true" }}
+{{- if has "mlkem768x25519-sha256" (splitList "\n" $kex) }}
 	KexAlgorithms ^mlkem768x25519-sha256
+{{- end }}
