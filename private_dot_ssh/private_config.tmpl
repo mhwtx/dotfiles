@@ -2,6 +2,9 @@
 # OpenSSH silently ignores missing Include files.
 Include ~/.orbstack/ssh/config
 
+Host nas
+	Port 22022
+
 # Use macOS ssh-agent / Keychain (also preserves forwarded agents over SSH)
 # and prefer post-quantum hybrid key exchange over Apple's /etc/ssh/crypto.conf.
 Host *
