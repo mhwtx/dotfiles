@@ -2,6 +2,10 @@
 # OpenSSH silently ignores missing Include files.
 Include ~/.orbstack/ssh/config
 
-# Use 1Password SSH Agent when its socket exists, without overriding a forwarded SSH agent.
-Match host * exec "/bin/sh -c 'test -S \"$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock\" && { test -z \"$SSH_CONNECTION\" || test -z \"$SSH_AUTH_SOCK\"; }'"
-	IdentityAgent "~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
+# Use macOS ssh-agent / Keychain (also preserves forwarded agents over SSH)
+# and prefer post-quantum hybrid key exchange over Apple's /etc/ssh/crypto.conf.
+Host *
+	AddKeysToAgent yes
+	IgnoreUnknown UseKeychain
+	UseKeychain yes
+	KexAlgorithms ^mlkem768x25519-sha256
