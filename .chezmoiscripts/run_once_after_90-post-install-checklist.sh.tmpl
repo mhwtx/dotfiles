@@ -21,7 +21,7 @@ if command -v op >/dev/null 2>&1; then
 {{- if eq $profile "headless" }}
     printf '  [ ] 1Password CLI: sign in with "op account add" or set OP_SERVICE_ACCOUNT_TOKEN\n'
 {{- else }}
-    printf '  [ ] 1Password: open app -> Settings -> Developer -> enable CLI & SSH Agent\n'
+    printf '  [ ] 1Password: open app -> Settings -> Developer -> enable CLI integration\n'
 {{- end }}
   fi
 fi
@@ -33,7 +33,7 @@ else
 {{- if eq $profile "headless" }}
   printf '  [ ] SSH keys: configure SSH agent forwarding or add keys if needed\n'
 {{- else }}
-  printf '  [ ] SSH keys: enable 1Password SSH Agent (or add keys) for git over SSH\n'
+  printf '  [ ] SSH keys: generate/load a key ("ssh-keygen -t ecdsa -b 521 && ssh-add --apple-use-keychain ~/.ssh/id_ecdsa") and add the public key to GitHub\n'
 {{- end }}
 fi
 
